@@ -98,3 +98,28 @@ def test_forecast_hist_and_decomp():
     assert abs((1 + dc["nzdusd"] / 100) * (1 + dc["usdkrw"] / 100) - (1 + dc["nzdkrw"] / 100)) < 0.002
     d2 = fx.build(r, d1, {}, None, datetime(2026, 8, 25, tzinfo=timezone.utc), {})
     assert len(d2["forecast"]["hist"]) == 1  # 같은 기준일은 한 줄만
+
+
+def test_policy_and_fed_factors_from_cb():
+    k = series(wobble=0.01)
+    asof = k[-1][0]
+    a = date.fromisoformat(asof)
+    d1, d2 = (a + timedelta(days=7)).isoformat(), (a + timedelta(days=40)).isoformat()
+    cb = {"generated_at": asof, "banks": {
+        "nz": {"rate": 2.75, "bias": "hike", "meetings": [{"date": d1, "exp": 0.25}]},
+        "kr": {"rate": 3.25, "bias": "hold", "meetings": [{"date": d2}]},
+        "us": {"rate": 3.875, "rate_label": "3.75–4.00%", "bias": "hike", "meetings": [{"date": d1, "exp": 0.25}], "dots": {"median": {}}}}}
+    p = fc.f_policy(cb, asof, 63)
+    assert p["score"] == 1 and "뉴질랜드달러에 유리" in p["why"]
+    # 한국 회의만 기간 안에 있고 인상 쪽이면 원화 쪽
+    cb2 = {**cb, "banks": {**cb["banks"], "nz": {"rate": 2.75, "bias": "hold", "meetings": []}, "kr": {"rate": 3.25, "bias": "hike", "meetings": [{"date": d1}]}}}
+    assert fc.f_policy(cb2, asof, 63)["score"] < 0
+    # 오래된 데이터·없는 데이터는 빼고 계산
+    assert fc.f_policy({**cb, "generated_at": "2020-01-01"}, asof, 63) is None and fc.f_policy(None, asof, 63) is None
+    # 연준: 달러와 같은 방향으로 움직이는 통화쌍이면 인상 예상 = 상승 쪽
+    same = [(d, v * 0.1) for d, v in k]
+    f = fc.f_fed(cb, k, same, asof, 63)
+    assert f["corr"] > 0.15 and f["score"] > 0
+    out = fc.build(k, {"cb": cb, "usd": same})
+    ids = {x["id"] for x in out["horizons"]["mid"]["factors"]}
+    assert {"policy", "fed"} <= ids

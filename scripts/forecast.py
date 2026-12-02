@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from datetime import date, timedelta
 
 Series = list[tuple[str, float]]
 
@@ -23,9 +24,15 @@ WEIGHTS = {
     "risk":     {"short": 2, "mid": 1, "long": 0},
     "dairy":    {"short": 0, "mid": 1, "long": 1},
     "korea":    {"short": 0, "mid": 1, "long": 1},
+    "policy":   {"short": 1, "mid": 3, "long": 2},
+    "fed":      {"short": 1, "mid": 1, "long": 1},
 }
 GROUPS = {"momentum": "추세·위치", "position": "추세·위치", "rates": "금리 차와 중앙은행", "usd": "달러·위험 선호",
-          "risk": "달러·위험 선호", "dairy": "원자재·교역", "korea": "원자재·교역"}
+          "risk": "달러·위험 선호", "dairy": "원자재·교역", "korea": "원자재·교역",
+          "policy": "금리 차와 중앙은행", "fed": "달러·위험 선호"}
+CB_MAX_AGE = 28      # 중앙은행 데이터(web/notes/cb.json)가 이보다 오래되면 쓰지 않음(일)
+BIAS_P = 0.4         # 예상치(exp)가 없는 회의에서 '인상·인하 쪽' 가이던스가 실제 0.25%p 움직임으로 이어질 확률로 둔 값
+BIAS = {"hike": 1, "hold": 0, "cut": -1}
 
 
 def clamp(v: float, lo: float = -2, hi: float = 2) -> float:
@@ -108,6 +115,83 @@ def f_rates(rates: dict | None) -> dict | None:
                    + (" → 뉴질랜드달러에 유리" if s > 0 else " → 원화에 유리" if s < 0 else " → 차이 작음")}
 
 
+def _cal_end(asof: str, days: int) -> date:
+    return date.fromisoformat(asof) + timedelta(days=round(days * 7 / 5))   # 거래일 → 달력일(대략)
+
+
+def expected_move(bank: dict, start: date, end: date) -> tuple[float, list[str]]:
+    """start 이후 end 까지 잡힌 회의의 예상 금리 변화(%p) 합계와 근거 문구."""
+    tot, notes = 0.0, []
+    for m in bank.get("meetings", []):
+        try:
+            d = date.fromisoformat(m["date"])
+        except (KeyError, ValueError):
+            continue
+        if not (start < d <= end):
+            continue
+        if m.get("exp") is not None:
+            x = float(m["exp"])
+            notes.append(f"{d.month}/{d.day} {x:+.2f}%p" + (f"({m['exp_note']})" if m.get("exp_note") else ""))
+        else:
+            x = BIAS.get(bank.get("bias", "hold"), 0) * 0.25 * BIAS_P
+            if x:
+                notes.append(f"{d.month}/{d.day} {'인상' if x > 0 else '인하'} 쪽 가이던스")
+        tot += x
+    return tot, notes
+
+
+def cb_fresh(cb: dict | None, asof: str) -> bool:
+    try:
+        g = date.fromisoformat(str(cb["generated_at"])[:10])
+    except (TypeError, KeyError, ValueError):
+        return False
+    return (date.fromisoformat(asof) - g).days <= CB_MAX_AGE
+
+
+def f_policy(cb: dict | None, asof: str, days: int) -> dict | None:
+    """앞으로 기간 안에 잡힌 RBNZ·한국은행 회의의 예상 결정 → 뉴질랜드−한국 정책금리 차가 어떻게 바뀔지."""
+    if not cb_fresh(cb, asof):
+        return None
+    nz, kr = (cb.get("banks") or {}).get("nz"), (cb.get("banks") or {}).get("kr")
+    if not nz or not kr or nz.get("rate") is None or kr.get("rate") is None:
+        return None
+    start, end = date.fromisoformat(asof), _cal_end(asof, days)
+    dn, wn = expected_move(nz, start, end)
+    dk, wk = expected_move(kr, start, end)
+    d = dn - dk
+    s = round(clamp(d / 0.25), 2)
+    now = nz["rate"] - kr["rate"]
+    why = (f"정책금리 뉴질랜드 {nz['rate']:.2f}% − 한국 {kr['rate']:.2f}% = {now:+.2f}%p. "
+           f"{end.month}/{end.day}까지 예상: 뉴질랜드 {dn:+.2f}%p" + (f" ({', '.join(wn)})" if wn else " (회의 없음·동결 쪽)")
+           + f", 한국 {dk:+.2f}%p" + (f" ({', '.join(wk)})" if wk else " (회의 없음·동결 쪽)")
+           + f" → 차이 {d:+.2f}%p" + (" → 뉴질랜드달러에 유리" if s >= 0.25 else " → 원화에 유리" if s <= -0.25 else " → 거의 비슷"))
+    return {"score": s, "value": round(d, 3), "asof": str(cb["generated_at"])[:10], "why": why}
+
+
+def f_fed(cb: dict | None, k: Series, usd: Series | None, asof: str, days: int, long: bool = False) -> dict | None:
+    """연준의 예상 금리 변화 → 달러 방향 → 최근 1년 NZD/KRW 와 달러의 실제 관계로 부호를 정함."""
+    if not cb_fresh(cb, asof):
+        return None
+    us = (cb.get("banks") or {}).get("us")
+    if not us or us.get("rate") is None or not usd:
+        return None
+    start, end = date.fromisoformat(asof), _cal_end(asof, days)
+    du, notes = expected_move(us, start, end)
+    dots = (us.get("dots") or {}).get("median") or {}
+    if long and str(end.year) in dots:   # 6–12개월은 점도표 중앙값(그해 말)과 지금 금리의 차이
+        du = float(dots[str(end.year)]) - float(us["rate"])
+        notes = [f"점도표 {us['dots'].get('asof', '')} 중앙값 {end.year}년 말 {dots[str(end.year)]}%"]
+    c = weekly_corr(k, usd)
+    base = f"연준 {us.get('rate_label') or us['rate']} · {end.month}/{end.day}까지 예상 {du:+.2f}%p" + (f" ({', '.join(notes)})" if notes else "")
+    if c is None:
+        return None
+    if abs(c) < 0.15:
+        return {"score": 0, "value": round(du, 3), "corr": round(c, 2), "why": base + f" · 최근 1년 NZD/KRW 와 달러의 관계가 약함(상관 {c:+.2f}) → 중립"}
+    s = clamp(du / 0.25) * (1 if c > 0 else -1) * min(1.0, abs(c) / 0.5)
+    return {"score": round(s, 2), "value": round(du, 3), "corr": round(c, 2),
+            "why": base + f" · 금리 인상은 대체로 달러 강세 → 최근 1년 NZD/KRW 는 달러와 {'같은' if c > 0 else '반대'} 방향(상관 {c:+.2f})"}
+
+
 def f_linked(k: Series, other: Series | None, name: str, days: int, scale: float) -> dict | None:
     """다른 지표의 최근 움직임 × 최근 1년 NZD/KRW 와의 실제 관계."""
     if not other or len(other) <= days:
@@ -134,6 +218,8 @@ def factors(k: Series, extra: dict, hz: str) -> dict:
         "risk": f_linked(k, extra.get("spx"), "미국 주식(S&P 500)", d, 4.0),
         "dairy": f_linked(k, extra.get("milk"), "유제품 선물(미국 Class III, 참고 지표)", 60, 8.0),
         "korea": f_linked(k, extra.get("kospi"), "코스피", 60, 8.0),
+        "policy": f_policy(extra.get("cb"), k[-1][0], HORIZONS[hz]["days"]),
+        "fed": f_fed(extra.get("cb"), k, extra.get("usd"), k[-1][0], HORIZONS[hz]["days"], long=hz == "long"),
     }
     return {name: f for name, f in out.items() if WEIGHTS[name][hz]}
 

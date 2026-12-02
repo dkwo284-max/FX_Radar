@@ -119,7 +119,15 @@ def fetch_extra(start: str) -> dict:
     rates = {c: _try(lambda sid=sid: fred_monthly(sid), f"fred {c}") for c, sid in (("NZ", "IR3TIB01NZM156N"), ("KR", "IR3TIB01KRM156N"), ("US", "IR3TIB01USM156N"))}
     return {"usd": _try(lambda: usd_basket(start), "usd basket"), "spx": _try(lambda: yahoo_series("^GSPC"), "yahoo spx"),
             "kospi": _try(lambda: yahoo_series("^KS11"), "yahoo kospi"), "milk": _try(lambda: yahoo_series("DC=F"), "yahoo milk"),
-            "rates": rates if rates["NZ"] and rates["KR"] else None}
+            "rates": rates if rates["NZ"] and rates["KR"] else None, "cb": load_cb()}
+
+
+def load_cb() -> dict | None:
+    """중앙은행 일정·가이던스(주간 예약 작업이 출처와 함께 쓰는 web/notes/cb.json). 없거나 깨졌으면 None."""
+    try:
+        return json.loads((ROOT / "web" / "notes" / "cb.json").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def pct_rank(xs: list[float], v: float) -> float:
@@ -214,6 +222,12 @@ def _forecast(rates: dict, extra: dict | None, prev: dict | None) -> dict | None
         ex = extra or {}
         out["inputs"] = {n: (ex[n][-1][0] if ex.get(n) else None) for n in ("usd", "spx", "kospi", "milk")}
         out["inputs"]["rates"] = ex["rates"]["NZ"][-1][0] if ex.get("rates") else None
+        cb = ex.get("cb") or {}
+        out["inputs"]["cb"] = str(cb.get("generated_at", ""))[:10] or None
+        if cb.get("banks"):   # 화면용: 다음 회의 일정·현재 금리·가이던스
+            out["cb"] = {"generated_at": cb.get("generated_at"), "sources": cb.get("sources", [])[:10],
+                         "banks": {b: {k2: v.get(k2) for k2 in ("name", "rate", "rate_label", "last", "bias", "guidance", "meetings", "dots") if v.get(k2) is not None}
+                                   for b, v in cb["banks"].items()}}
         return out
     except Exception as e:  # noqa: BLE001
         print(f"::warning::forecast: {str(e)[:160]}")

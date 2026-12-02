@@ -120,6 +120,9 @@ td small{color:var(--muted);font-size:11.5px}
 a{color:var(--accent)}
 .err{padding:12px;border-radius:10px;background:var(--bad-bg);color:var(--bad)}
 @media (max-width:520px){.rate{font-size:36px}.hero{grid-template-columns:1fr}}
+.cbr{padding:8px 0;border-top:1px solid var(--line,#e5e7eb)} .cbr:first-of-type{border-top:0}
+.cbh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap} .cbh .tag{font-size:.75rem;padding:1px 6px;border-radius:8px;background:var(--mid-bg)} .cbh .tag.u{background:var(--good-bg);color:var(--good)} .cbh .tag.d{background:var(--bad-bg);color:var(--bad)}
+.cbm{margin:4px 0 0;padding-left:18px;font-size:.88rem} .cbm li.inh{font-weight:600}
 </style>
 </head>
 <body>
@@ -161,6 +164,7 @@ a{color:var(--accent)}
     </div>
     <div id="fc-head"></div>
     <div id="fc-factors" class="fcf"></div>
+    <div id="fc-cb"></div>
     <div id="fc-chg"></div>
     <div id="fc-meta" class="hint"></div>
     <div id="fc-note"></div>
@@ -285,7 +289,7 @@ function chart(){
     ${fb?(()=>{const x0=x(li),x1=W-10,y0=y(vs[li]);const cone=(a,c,o)=>`<path d="M${x0},${y0}L${x1},${y(a)}L${x1},${y(c)}Z" fill="var(--accent)" opacity="${o}"/>`;return cone(fb.hi90,fb.lo90,.12)+cone(fb.hi68,fb.lo68,.2)+`<text x="${x1}" y="${y(fb.hi90)-4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".7">${fb.hi90.toFixed(0)}</text><text x="${x1}" y="${y(fb.lo90)+12}" text-anchor="end" font-size="10" fill="currentColor" opacity=".7">${fb.lo90.toFixed(0)}</text>`})():''}
     <circle cx="${x(li)}" cy="${y(vs[li])}" r="4" fill="var(--accent)"/></svg>`;
 }
-const FNAME={momentum:'추세',position:'범위 안 위치',rates:'금리 차(뉴질랜드−한국)',usd:'달러 강약',risk:'위험 선호(주식)',dairy:'유제품 가격',korea:'한국 증시·수출'};
+const FNAME={momentum:'추세',position:'범위 안 위치',rates:'금리 차(뉴질랜드−한국)',usd:'달러 강약',risk:'위험 선호(주식)',dairy:'유제품 가격',korea:'한국 증시·수출',policy:'정책금리 경로(RBNZ·한은 일정)',fed:'연준 금리 경로'};
 function forecast(){
   const F=D.forecast, box=$('#fc-panel');
   if(!F||!F.horizons){box.hidden=true;return}
@@ -306,7 +310,7 @@ function forecast(){
     const w=f.score==null?0:Math.min(50,Math.abs(f.score)/2*50);
     const bar=f.score==null?'<div class="fcb" style="opacity:.4"></div>':`<div class="fcb" role="img" aria-label="점수 ${f.score}"><i class="${f.score>=0?'u':'d'}" style="width:${w}%"></i></div>`;
     return `${head}<div class="fcr"><span class="nm">${esc(FNAME[f.id]||f.id)} <span class="hint">비중 ${f.weight}</span></span>${bar}<span class="why">${esc(f.why)}</span></div>`}).join('')+(h.factors.length>shown.length||fcAll?`<button type="button" class="more" data-fcall>${fcAll?'영향 큰 요인만 보기':`요인 ${h.factors.length}개 모두 보기`}</button>`:'');
-  fcChanges();
+  fcChanges(); cbBox(h);
   const b=h.band, bt=h.backtest, lv=h.live||{};
   const parts=[`앞으로 ${esc(fhz==='short'?'2주':fhz==='mid'?'3개월':'1년')} 뒤의 범위(과거 1년 변동성 기준): 68% ${f2(b.lo68)}~${f2(b.hi68)}원 · 90% ${f2(b.lo90)}~${f2(b.hi90)}원`];
   parts.push(bt?`지난 2년 적중률(가격 요인만으로 계산): ${bt.rate}% (${bt.hit}/${bt.n}회, 50%가 동전 던지기). 한 방향으로 오래 움직인 기간이라 실제보다 높게 나올 수 있어요`:'지난 적중률: 이 기간은 과거 자료가 2년뿐이라 계산하지 않았어요');
@@ -317,6 +321,24 @@ function forecast(){
     const age=Math.floor((Date.now()-Date.parse(n.generated_at))/864e5), old=age>10;
     nb.innerHTML=`<div class="fcn"><div class="eb">${old?`지난 해설 · ${age}일 전 (이번 주 해설은 아직 없어요)`:`이번 주 해설 · Claude · ${new Date(n.generated_at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}`}</div><div>${esc(n.summary)}</div>${(n.points||[]).length?`<ul>${n.points.map((x)=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${(n.events||[]).length?`<div class="eb" style="margin-top:8px">다가오는 일정</div><ul>${n.events.map((e)=>`<li><span class="num">${esc(e.date)}</span> ${esc(e.text)}</li>`).join('')}</ul>`:''}${(n.sources||[]).length?`<div class="eb" style="margin-top:8px">출처: ${n.sources.slice(0,6).map((x)=>/^https:\/\//.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)).join(' · ')}</div>`:''}</div>`;
   } else nb.innerHTML='';
+}
+// 중앙은행 일정: 현재 금리·직전 결정·가이던스·다음 회의(선택한 전망 기간 안의 회의는 강조)·점도표
+function cbBox(h){
+  const C=D.forecast&&D.forecast.cb, el=$('#fc-cb'); if(!C||!C.banks){el.innerHTML='';return}
+  const today=new Date(new Date().toISOString().slice(0,10)), end=new Date(today.getTime()+Math.round(h.days*7/5)*864e5);
+  const BI={hike:'인상 쪽',hold:'동결 쪽',cut:'인하 쪽'}, FL={nz:'🇳🇿',kr:'🇰🇷',us:'🇺🇸'};
+  const md=(x)=>{const d=new Date(x);return `${d.getUTCMonth()+1}/${d.getUTCDate()}`};
+  const rows=['nz','kr','us'].filter((b)=>C.banks[b]).map((b)=>{const B=C.banks[b];
+    const ms=(B.meetings||[]).filter((m)=>new Date(m.date)>=today).slice(0,3).map((m)=>{const d=new Date(m.date),dd=Math.round((d-today)/864e5),inH=d<=end;
+      return `<li${inH?' class="inh"':''}><span class="num">${md(m.date)}</span> <span class="hint">D-${dd}</span> ${esc(m.kind||'')}${m.exp!=null?` · 예상 <b>${m.exp>0?'+':''}${m.exp.toFixed(2)}%p</b>${m.exp_note?` <span class="hint">(${esc(m.exp_note)})</span>`:''}`:''}</li>`}).join('');
+    const dots=B.dots&&B.dots.median?`<div class="hint">점도표(${esc(B.dots.asof||'')}) 중앙값: ${Object.entries(B.dots.median).map(([y,v])=>`${y==='longer'?'장기':y+'년 말'} ${v}%`).join(' · ')}</div>`:'';
+    return `<div class="cbr"><div class="cbh"><b>${FL[b]||''} ${esc(B.name||b)}</b> <span class="num">${esc(B.rate_label||B.rate+'%')}</span> <span class="tag ${B.bias==='hike'?'u':B.bias==='cut'?'d':''}">${BI[B.bias]||''}</span></div>
+      ${B.last?`<div class="hint">직전 ${md(B.last.date)}: ${esc(B.last.text||'')}</div>`:''}${B.guidance?`<div class="hint">${esc(B.guidance)}</div>`:''}${dots}
+      ${ms?`<ul class="cbm">${ms}</ul>`:'<div class="hint">예정된 회의 정보 없음</div>'}</div>`}).join('');
+  const age=C.generated_at?Math.max(0,Math.floor((Date.now()-Date.parse(C.generated_at))/864e5)):null;
+  el.innerHTML=`<div class="fcn"><div class="eb">중앙은행 일정·가이던스${age!=null?` · ${age}일 전 확인`:''} <span class="hint">(굵은 줄 = 선택한 기간 안의 회의)</span></div>${rows}
+    ${(C.sources||[]).length?`<div class="eb" style="margin-top:8px">출처: ${C.sources.slice(0,8).map((x)=>/^https:\/\//.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)).join(' · ')}</div>`:''}
+    <div class="hint" style="margin-top:6px">예상치가 없는 회의는 가이던스 방향만 반영(0.25%p × 40%). 시장 기대(선물)가 아니라 공식 발표·보도 기준이라 실제 결정과 다를 수 있어요.</div></div>`;
 }
 function setView(v,push){
   view=VIEWS.some((x)=>x[0]===v)?v:'today';

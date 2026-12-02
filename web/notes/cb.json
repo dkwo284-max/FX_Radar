@@ -1,0 +1,135 @@
+{
+ "generated_at": "2026-12-02T16:36:23+13:00",
+ "note": "공식 발표·주요 보도를 사람이 확인해 적은 값. exp 는 그 회의의 예상 변동(%p)이며 출처가 있는 것만 넣음. 출처 없는 회의는 bias(인상·동결·인하 쪽)로만 계산.",
+ "banks": {
+  "nz": {
+   "name": "뉴질랜드 중앙은행 (RBNZ)",
+   "rate": 2.75,
+   "rate_label": "OCR 2.75%",
+   "last": {
+    "date": "2026-10-28",
+    "change": 0,
+    "text": "동결(4대3) — 시장은 3.00% 인상을 예상했음"
+   },
+   "bias": "hike",
+   "guidance": "위원회는 추가 긴축이 필요할 가능성이 높다고 밝힘. 12월 분기 물가 4.4% 전망(연료)",
+   "meetings": [
+    {
+     "date": "2026-12-09",
+     "kind": "통화정책보고서(MPS)",
+     "exp": 0.25,
+     "exp_note": "3.00% 인상 예상 보도"
+    },
+    {
+     "date": "2027-02-10",
+     "kind": "통화정책 검토"
+    },
+    {
+     "date": "2027-03-17",
+     "kind": "통화정책보고서(MPS)"
+    }
+   ]
+  },
+  "kr": {
+   "name": "한국은행",
+   "rate": 3.25,
+   "rate_label": "기준금리 3.25%",
+   "last": {
+    "date": "2026-11-26",
+    "change": 0.25,
+    "text": "3.00→3.25% 인상(5대2)"
+   },
+   "bias": "hike",
+   "guidance": "추가 인상 시기 등을 판단해 나가겠다고 밝힘. 반도체 수출 호조·가계대출 증가",
+   "meetings": [
+    {
+     "date": "2027-01-14",
+     "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-02-25",
+     "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-04-09",
+     "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-05-27",
+     "kind": "통화정책방향 결정"
+    }
+   ]
+  },
+  "us": {
+   "name": "미국 연준 (Fed)",
+   "rate": 3.875,
+   "rate_label": "3.75–4.00%",
+   "last": {
+    "date": "2026-10-28",
+    "change": 0,
+    "text": "동결"
+   },
+   "bias": "hike",
+   "guidance": "12월 회의 0.25%p 인상 확률 약 99%(CME FedWatch, 11/27 기준)",
+   "meetings": [
+    {
+     "date": "2026-12-09",
+     "kind": "FOMC · 새 점도표",
+     "exp": 0.25,
+     "exp_note": "시장 인상 확률 약 99%"
+    },
+    {
+     "date": "2027-01-27",
+     "kind": "FOMC"
+    }
+   ],
+   "dots": {
+    "asof": "2026-09",
+    "median": {
+     "2026": 4.1,
+     "2027": 4.1,
+     "2028": 3.9,
+     "longer": 3.2
+    }
+   }
+  }
+ },
+ "sources": [
+  {
+   "title": "RBNZ holds OCR at 2.75% in surprise 4-3 vote (investingLive)",
+   "url": "https://investinglive.com/central-banks/rbnz-holds-ocr-at-2-75-in-surprise-4-3-vote-says-tighter-policy-still-likely/"
+  },
+  {
+   "title": "Preview of RBNZ December 2026 MPS (ActionForex)",
+   "url": "https://www.actionforex.com/contributors/fundamental-analysis/662132-preview-of-rbnz-december-2026-monetary-policy-statement-edging-closer-to-neutral/"
+  },
+  {
+   "title": "RBNZ OCR decision dates",
+   "url": "https://www.rbnz.govt.nz/news-and-events/how-we-release-information/ocr-decision-dates-and-financial-stability-report-dates-to-feb-2028"
+  },
+  {
+   "title": "Bank of Korea raises base rate to 3.25% (SBS)",
+   "url": "https://news.sbs.co.kr/english/article.do?news_id=N1008864381"
+  },
+  {
+   "title": "Bank of Korea 5-2 vote (Edge Consultancy)",
+   "url": "https://edgeconsultancykw.com/bok-rate-decision-november-2026/"
+  },
+  {
+   "title": "한은, 2027년 금통위 일정 발표 (서울경제)",
+   "url": "https://www.sedaily.com/article/20107758"
+  },
+  {
+   "title": "FOMC December 2026 preview (Admirals)",
+   "url": "https://admiralmarkets.com/analytics/traders-blog/fed-rate-decision-december-2026-preview"
+  },
+  {
+   "title": "Fed revised 2027 FOMC schedule (federalreserve.gov)",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"
+  },
+  {
+   "title": "Fed dot plot guide (American Century)",
+   "url": "https://www.americancentury.com/insights/connecting-the-dots-fed-dot-plot-interest-rates/"
+  }
+ ]
+}
