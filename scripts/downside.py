@@ -1,5 +1,5 @@
-"""어디까지 내려갈 확률: NZD/KRW·USD/KRW 가 기간 안에 지금보다 −2·−4·−6·−8% 아래에 '한 번이라도 닿을' 확률과
-기간 끝에 그 아래에 있을 확률. 금리 시나리오(기본·한은 인상·RBNZ 인상·연준 인상)별로 중심이 어떻게 움직이는지 함께.
+"""앞으로 오르내릴 확률: NZD/KRW·USD/KRW 가 기간 안에 지금보다 ±2·4·6·8% 에 '한 번이라도 닿을' 확률과
+기간 끝에 그 너머에 있을 확률(위·아래 각각), 기간 끝에 지금보다 높을 확률. 금리 시나리오(기본·한은 인상·RBNZ 인상·연준 인상)별로 중심이 어떻게 움직이는지 함께.
 
 - 흔들림 크기: 최근 1년 일간 로그 수익률의 표준편차(전망의 68%·90% 범위와 같은 기준).
 - 중심 이동: (금리 차의 예상 변화, %p) × β. β 는 과거 월별 데이터로 추정한 '금리 차가 1%p 바뀐 달에 환율이 평균 몇 % 움직였나'.
@@ -99,6 +99,11 @@ def has_meeting(bank: dict | None, start: date, end: date) -> bool:
     return False
 
 
+def probs_up(mu: float, sd: float, x: float) -> tuple[float, float]:
+    """기간 중 한 번이라도 +x% 위에 닿을 확률, 기간 끝에 그 위에 있을 확률 (아래쪽 공식을 뒤집어 씀)."""
+    return probs(-mu, sd, 100 * (1 - 1 / (1 + x / 100)))   # ln(1+x) = −ln(1−y) 인 y 로 바꿔 대칭 이용
+
+
 def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None], cb: dict | None, asof: str) -> dict:
     """spot: {"NZD": [(날짜, 원)], "USD": [(날짜, 원)]}. calib: {"NZD": calibrate(...), "USD": ...}."""
     fresh = cb_fresh(cb, asof)
@@ -128,11 +133,14 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
                 mu = beta * dd * damp / 100                   # 로그 수익률 기준 중심 이동
                 sd = vol * math.sqrt(days)
                 p = [probs(mu, sd, x) for x in LEVELS]
+                q = [probs_up(mu, sd, x) for x in LEVELS]
+                p_up = 1 - ncdf(-mu / sd) if sd > 0 else (1.0 if mu > 0 else 0.0)
                 rows.append({"h": hname, "days": days, "dd": round(dd, 3), "center": round(last * math.exp(mu), 2), "shift": round(100 * mu, 2),
                              "touch": [round(100 * t, 1) for t, _ in p], "end": [round(100 * e, 1) for _, e in p],
-                             "lo90": round(last * math.exp(mu - 1.645 * sd), 1)})
+                             "up_touch": [round(100 * t, 1) for t, _ in q], "up_end": [round(100 * e, 1) for _, e in q],
+                             "p_up": round(100 * p_up, 1), "lo90": round(last * math.exp(mu - 1.645 * sd), 1), "hi90": round(last * math.exp(mu + 1.645 * sd), 1)})
             scen_out.append({"key": key, "label": label, "rows": rows})
         out["pairs"][pair] = {"last": round(last, 2), "date": s[-1][0], "vol": round(100 * vol * math.sqrt(252), 1),
-                              "targets": [round(last * (1 - x / 100), 1) for x in LEVELS], "calib": cal, "damp": damp, "scenarios": scen_out}
+                              "targets": [round(last * (1 - x / 100), 1) for x in LEVELS], "targets_up": [round(last * (1 + x / 100), 1) for x in LEVELS], "calib": cal, "damp": damp, "scenarios": scen_out}
     out["cb_used"] = bool(banks)
     return out

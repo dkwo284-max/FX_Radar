@@ -159,3 +159,14 @@ def test_downside_probabilities_and_calibration():
     assert kr[0]["touch"] == base[0]["touch"]
     assert kr[1]["touch"][1] >= base[1]["touch"][1] and kr[1]["center"] < base[1]["center"] and kr[1]["dd"] == base[1]["dd"] - 0.25
     assert len(nz["targets"]) == 4 and nz["targets"][0] > nz["targets"][-1]
+
+
+def test_updown_symmetric_without_drift():
+    import downside as ds
+    # 중심 이동이 없으면 오를 확률·내릴 확률이 거의 대칭(로그 기준이라 같은 % 면 위쪽이 살짝 더 가까움)
+    d, u = ds.probs(0.0, 0.05, 4), ds.probs_up(0.0, 0.05, 4)
+    assert abs(d[0] - u[0]) < 0.03 and u[0] > d[0]
+    k = series(wobble=0.01)
+    out = ds.build({"NZD": k}, {"NZD": None}, None, k[-1][0])
+    r = out["pairs"]["NZD"]["scenarios"][0]["rows"][1]
+    assert len(r["up_touch"]) == 4 and abs(r["p_up"] - 50) < 1 and out["pairs"]["NZD"]["targets_up"][0] > k[-1][1]

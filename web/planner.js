@@ -113,9 +113,9 @@
       <p class="hint">기준환율로 계산한 이론값 ${nzd(ideal)} (NZ$1 = ${rate.toFixed(2)}원). 아래 비용은 예시 가정이니 '비용 가정 바꾸기'에서 은행 고시 환율 우대율로 바꿔 넣으세요.</p>
 
       <h3 class="ph">경로 비교 <span class="hint">안전·규정 준수 순</span></h3>
-      <div class="tbl"><table><thead><tr><th>경로</th><th>안전성</th><th class="r">받는 금액</th><th class="r">비용</th><th>소요</th><th>한도</th></tr></thead><tbody>
-        ${rows.map((x) => `<tr class="${!x.fit || x.blocked ? 'dim' : ''}"><td><b>${esc(x.r.l)}</b>${!x.fit ? '<br><small>이 목적에 맞지 않음</small>' : x.blocked ? '<br><small>한도 초과</small>' : ''}</td><td>${esc(x.r.safe)}</td>
-          <td class="r num">${nzd(x.got)}</td><td class="r num">${nzd(x.loss)}<br><small>${(x.loss / ideal * 100).toFixed(2)}%</small></td><td>${esc(x.r.speed)}</td><td><small>${esc(x.r.limit)}</small></td></tr>`).join('')}
+      <div class="tbl"><table class="rt"><thead><tr><th>경로</th><th>안전성</th><th class="r">받는 금액</th><th class="r">비용</th><th>소요</th><th>한도</th></tr></thead><tbody>
+        ${rows.map((x) => `<tr class="${!x.fit || x.blocked ? 'dim' : ''}"><td class="rt-name"><b>${esc(x.r.l)}</b>${!x.fit ? '<br><small>이 목적에 맞지 않음</small>' : x.blocked ? '<br><small>한도 초과</small>' : ''}</td><td data-l="안전성">${esc(x.r.safe)}</td>
+          <td class="r num" data-l="받는 금액">${nzd(x.got)}</td><td class="r num" data-l="비용">${nzd(x.loss)} <small>${(x.loss / ideal * 100).toFixed(2)}%</small></td><td data-l="소요">${esc(x.r.speed)}</td><td data-l="한도"><small>${esc(x.r.limit)}</small></td></tr>`).join('')}
       </tbody></table></div>
       <ul class="pnotes">${ROUTES.map((r) => `<li><b>${esc(r.l)}</b>: ${esc(r.note)}</li>`).join('')}</ul>
 
