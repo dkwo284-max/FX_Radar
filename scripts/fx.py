@@ -102,10 +102,10 @@ def yahoo_series(symbol: str):
     return [(datetime.fromtimestamp(t, timezone.utc).date().isoformat(), float(c)) for t, c in zip(res["timestamp"], closes) if c]
 
 
-def fred_monthly(series_id: str):
+def fred_monthly(series_id: str, since: int | None = None):
     """FRED 공개 CSV(키 불필요): 월별 값 [(YYYY-MM, 값)]."""
     out = []
-    for line in get_text(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={date.today().year - 3}-01-01").splitlines()[1:]:
+    for line in get_text(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={since or date.today().year - 3}-01-01").splitlines()[1:]:
         d, _, v = line.partition(",")
         try:
             out.append((d[:7], float(v)))
@@ -201,7 +201,48 @@ def build(rates: dict, prev: dict | None, cfg: dict, quotes: dict | None, now: d
     return {"generated_at": now.isoformat(timespec="minutes"), "source": "ECB 기준환율 (frankfurter.dev, 평일 하루 1회 고시)",
             "pairs": pairs, "signal": sig, "alerts": hist[-20:], "new_alerts": new_alerts,
             "targets": cfg.get("alerts") or {}, "quotes": quotes or (prev or {}).get("quotes"), "series": series,
-            "forecast": _forecast(rates, extra, prev)}
+            "forecast": _forecast(rates, extra, prev), "downside": _downside(rates, extra, prev, now)}
+
+
+CALIB_FROM = "2006-01-01"   # 금리 차 ↔ 환율 관계를 추정할 과거 기간 시작(약 20년, 월별)
+
+
+def fetch_calib() -> dict:
+    """긴 과거(월말 환율 + 3개월 금리)로 β 추정. 무거워서 7일에 한 번만(이전 값 재사용)."""
+    import downside as ds
+    syms = "KRW,USD"
+    j = None
+    for u in (f"https://api.frankfurter.dev/v1/{CALIB_FROM}..?base=NZD&symbols={syms}", f"https://api.frankfurter.app/{CALIB_FROM}..?from=NZD&to={syms}"):
+        try:
+            j = get_json(u, timeout=60)
+            if len(j.get("rates") or {}) > 1000:
+                break
+        except Exception as e:  # noqa: BLE001
+            print(f"::warning::calib fx: {str(e)[:120]}")
+    rows = sorted((j or {}).get("rates", {}).items())
+    nzd = ds.month_end([(d, r["KRW"]) for d, r in rows if "KRW" in r])
+    usd = ds.month_end([(d, r["KRW"] / r["USD"]) for d, r in rows if "KRW" in r and r.get("USD")])
+    year = int(CALIB_FROM[:4])
+    rt = {c: _try(lambda sid=sid: fred_monthly(sid, year), f"fred long {c}") for c, sid in (("NZ", "IR3TIB01NZM156N"), ("KR", "IR3TIB01KRM156N"), ("US", "IR3TIB01USM156N"))}
+    return {"NZD": ds.calibrate(nzd, rt["NZ"] or [], rt["KR"] or []) if rt["NZ"] and rt["KR"] else None,
+            "USD": ds.calibrate(usd, rt["US"] or [], rt["KR"] or []) if rt["US"] and rt["KR"] else None}
+
+
+def _downside(rates: dict, extra: dict | None, prev: dict | None, now: datetime) -> dict | None:
+    """어디까지 내려갈 확률(NZD/KRW·USD/KRW). 실패해도 다른 데이터는 그대로."""
+    try:
+        import downside as ds
+        pd_ = (prev or {}).get("downside") or {}
+        got = (extra or {}).get("calib")   # main() 이 새로 추정했으면 그것, 아니면 지난 값
+        calib, cat = (got, now.date().isoformat()) if got else (pd_.get("calib") or {}, pd_.get("calib_at"))
+        nzd = [(d, r["KRW"]) for d, r in rates.items() if "KRW" in r]
+        usd = [(d, r["KRW"] / r["USD"]) for d, r in rates.items() if "KRW" in r and r.get("USD")]
+        out = ds.build({"NZD": nzd, "USD": usd}, calib, (extra or {}).get("cb"), nzd[-1][0])
+        out["calib"], out["calib_at"] = calib, cat
+        return out
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::downside: {str(e)[:160]}")
+        return (prev or {}).get("downside")
 
 
 def _forecast(rates: dict, extra: dict | None, prev: dict | None) -> dict | None:
@@ -244,7 +285,13 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         print(f"::warning::{e}")
         return 0  # 이전 데이터 유지
-    data = build(rates, prev, cfg, wise_quotes(int(cfg.get("send_amount", 1000))), now, fetch_extra(start))
+    extra = fetch_extra(start)
+    pd_ = (prev or {}).get("downside") or {}
+    if not pd_.get("calib_at") or (now.date() - date.fromisoformat(pd_["calib_at"])).days >= 7:   # 긴 과거 추정은 7일에 한 번
+        got = _try(fetch_calib, "calib")
+        if got and (got.get("NZD") or got.get("USD")):
+            extra["calib"] = got
+    data = build(rates, prev, cfg, wise_quotes(int(cfg.get("send_amount", 1000))), now, extra)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     notify(data["new_alerts"])

@@ -123,3 +123,39 @@ def test_policy_and_fed_factors_from_cb():
     out = fc.build(k, {"cb": cb, "usd": same})
     ids = {x["id"] for x in out["horizons"]["mid"]["factors"]}
     assert {"policy", "fed"} <= ids
+
+
+def test_downside_probabilities_and_calibration():
+    import math
+    import downside as ds
+    # 금리 차가 오른 달에 환율도 오르는 가짜 과거 → β > 0
+    months = [f"{2006 + i // 12}-{i % 12 + 1:02d}" for i in range(120)]
+    ra = [(m, 3 + 0.1 * math.sin(i / 3)) for i, m in enumerate(months)]
+    rb = [(m, 3.0) for m in months]
+    fxm, v = [], 800.0
+    for i, m in enumerate(months):
+        if i:
+            v *= math.exp((ra[i][1] - ra[i - 1][1]) * 0.03 + 0.002 * ((-1) ** i))
+        fxm.append((m, v))
+    c = ds.calibrate(fxm, ra, rb)
+    assert c["beta"] > 0 and c["n"] == 119
+    # 확률: 더 깊은 하락일수록 확률이 작고, '한 번이라도 닿을' 확률이 '기간 끝' 확률보다 크다
+    t2, e2 = ds.probs(0.0, 0.05, 2)
+    t8, e8 = ds.probs(0.0, 0.05, 8)
+    assert t2 > t8 and t2 >= e2 and 0 < e8 < e2 < 0.5
+    k = series(wobble=0.01)
+    a = date.fromisoformat(k[-1][0])
+    cb = {"generated_at": k[-1][0], "banks": {
+        "nz": {"rate": 2.75, "bias": "hold", "meetings": [{"date": (a + timedelta(days=10)).isoformat()}]},
+        "kr": {"rate": 3.25, "bias": "hold", "meetings": [{"date": (a + timedelta(days=40)).isoformat()}]},
+        "us": {"rate": 3.875, "bias": "hold", "meetings": [{"date": (a + timedelta(days=10)).isoformat()}]}}}
+    usd = [(d, v * 1.8) for d, v in k]
+    out = ds.build({"NZD": k, "USD": usd}, {"NZD": {"beta": 4.0, "t": 3.0}, "USD": {"beta": 4.0, "t": 3.0}}, cb, k[-1][0])
+    nz = out["pairs"]["NZD"]
+    keys = [s["key"] for s in nz["scenarios"]]
+    assert keys == ["base", "kr", "nz"] and [s["key"] for s in out["pairs"]["USD"]["scenarios"]] == ["base", "kr", "us"]
+    base, kr = nz["scenarios"][0]["rows"], nz["scenarios"][1]["rows"]
+    # 1개월 안에는 한은 회의가 없어 같고, 3개월에는 한은 인상 → 원화 강세 쪽 → 하락 확률이 더 큼
+    assert kr[0]["touch"] == base[0]["touch"]
+    assert kr[1]["touch"][1] >= base[1]["touch"][1] and kr[1]["center"] < base[1]["center"] and kr[1]["dd"] == base[1]["dd"] - 0.25
+    assert len(nz["targets"]) == 4 and nz["targets"][0] > nz["targets"][-1]
