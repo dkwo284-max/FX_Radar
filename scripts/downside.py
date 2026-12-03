@@ -3,7 +3,7 @@
 
 - 흔들림 크기: 최근 1년 일간 로그 수익률의 표준편차(전망의 68%·90% 범위와 같은 기준).
 - 중심 이동: (금리 차의 예상 변화, %p) × β. β 는 과거 월별 데이터로 추정한 '금리 차가 1%p 바뀐 달에 환율이 평균 몇 % 움직였나'.
-  관계가 약하면(β 의 t 값 < 2) 중심 이동을 절반으로 줄이고 화면에 '약함'으로 표시한다.
+  관계가 통계적으로 의미 없으면(β 의 |t| < 2) 금리 효과를 0으로 두고 화면에 그 사실을 표시한다(방향이 엉뚱한 잡음을 예측처럼 보이지 않게).
 - 확률은 로그정규·무작위 보행 가정. 위기 때처럼 큰 움직임은 실제로 더 자주 일어난다(꼬리 위험 과소평가).
 AI 0회, 규칙 계산만.
 """
@@ -110,7 +110,7 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
             continue
         last, vol, cal = s[-1][1], daily_vol(s), calib.get(pair)
         beta = cal["beta"] if cal else 0.0
-        damp = 1.0 if cal and abs(cal["t"]) >= 2 else 0.5   # 관계가 약하면 중심 이동을 절반만
+        damp = 1.0 if cal and abs(cal["t"]) >= 2 else 0.0   # 통계적으로 의미 있는 관계(|t| ≥ 2)가 없으면 금리 효과를 넣지 않음
         start = date.fromisoformat(asof)
         scen_out = []
         for key, label, extra in SCENARIOS:

@@ -346,13 +346,14 @@ function downside(){
   const head=`<tr><th>지금보다</th>${base.rows.map((r)=>`<th class="r">${r.h} 안</th>`).join('')}</tr>`;
   const rows=X.levels.map((lv,i)=>`<tr><td><b>−${lv}%</b> <span class="hint">${f2(P.targets[i])}원</span></td>${base.rows.map((r)=>`<td class="r num" style="${heat(r.touch[i])}"><b>${pc(r.touch[i])}</b><br><span class="hint">끝 ${pc(r.end[i])}</span></td>`).join('')}</tr>`).join('');
   const sc=P.scenarios.map((s)=>`<tr><td>${esc(s.label)}</td>${s.rows.map((r,j)=>{const b=base.rows[j],d=r.touch[1]-b.touch[1];return `<td class="r num">${Math.round(r.center).toLocaleString('ko-KR')}원<br><span class="hint">−4% ${pc(r.touch[1])}${s.key!=='base'&&Math.abs(d)>=0.5?` (${d>0?'+':''}${Math.round(d)}p)`:''}</span></td>`}).join('')}</tr>`).join('');
-  const c=P.calib, cal=c?`과거 ${esc(c.from)}~${esc(c.to)} 월별 ${c.n}개월로 추정: 금리 차(${dsPair==='NZD'?'뉴질랜드':'미국'}−한국)가 1%p 오른 달에 환율이 평균 ${c.beta>0?'+':''}${c.beta}% 움직였어요. 관계 ${esc(c.strength)}(t ${c.t}, 설명력 ${Math.round(c.r2*100)}%)${P.damp<1?' — 약해서 시나리오 효과를 절반만 반영':''}.`:'금리-환율 관계를 아직 추정하지 못해 시나리오 효과 없이 흔들림만 반영했어요.';
+  const c=P.calib, cal=c?`과거 ${esc(c.from)}~${esc(c.to)} 월별 ${c.n}개월로 추정: 금리 차(${dsPair==='NZD'?'뉴질랜드':'미국'}−한국)가 1%p 오른 달에 환율이 평균 ${c.beta>0?'+':''}${c.beta}% 움직였어요. 관계 ${esc(c.strength)}(t ${c.t}, 설명력 ${Math.round(c.r2*100)}%).`:'금리-환율 관계를 아직 추정하지 못해 시나리오 효과 없이 흔들림만 반영했어요.';
   $('#ds-body').innerHTML=`<p class="hint" style="margin:4px 0 8px">${nm} = ${f2(P.last)}원 (${esc(P.date)} ECB) · 최근 1년 연 변동성 ${P.vol}%. 굵은 숫자 = 기간 안에 <b>한 번이라도</b> 그 아래로 닿을 확률, 작은 숫자 = 기간 <b>끝에</b> 그 아래에 있을 확률(기본 시나리오).</p>
     <div class="tw"><table class="dst">${head}${rows}</table></div>
     <h3 style="margin:14px 0 6px;font-size:15px">금리 시나리오별</h3>
-    <p class="hint" style="margin:0 0 6px">기본 = 지금 중앙은행 예상대로. 칸마다 기간 끝 예상 중심값과 −4% 아래로 닿을 확률(괄호는 기본 대비). 추가 인상은 그 기간 안에 해당 은행 회의가 있을 때만 반영해요.</p>
-    <div class="tw"><table class="dst"><tr><th>시나리오</th>${base.rows.map((r)=>`<th class="r">${r.h}</th>`).join('')}</tr>${sc}</table></div>
-    <p class="hint" style="margin-top:8px">${cal} 확률은 과거 1년 흔들림이 이어진다는 가정(로그정규)이라 위기 때의 급락은 실제로 더 자주 일어나요. 예측이 아니라 범위의 참고값이에요.</p>`;
+    ${P.damp>0?`<p class="hint" style="margin:0 0 6px">기본 = 지금 중앙은행 예상대로. 칸마다 기간 끝 예상 중심값과 −4% 아래로 닿을 확률(괄호는 기본 대비). 추가 인상은 그 기간 안에 해당 은행 회의가 있을 때만 반영해요.</p>
+    <div class="tw"><table class="dst"><tr><th>시나리오</th>${base.rows.map((r)=>`<th class="r">${r.h}</th>`).join('')}</tr>${sc}</table></div>`
+    :`<div class="fcn">${c?`과거 ${esc(c.from)}~${esc(c.to)} ${c.n}개월을 보면, 3개월 금리 차(${dsPair==='NZD'?'뉴질랜드':'미국'}−한국)가 바뀐 달에 ${dsPair}/KRW 가 일정한 방향으로 움직였다는 근거가 없었어요 (관계 ${esc(c.strength)}: t ${c.t}, 설명력 ${(c.r2*100).toFixed(1)}%). 그래서 한은·${dsPair==='NZD'?'RBNZ':'연준'} 추가 인상 시나리오도 위 확률과 거의 같다고 봐요 — 금리만으로 '어디까지 내려간다'를 말할 근거는 약해요.`:'금리-환율 관계를 아직 추정하지 못했어요.'}<br><span class="hint">금리 결정 당일의 예상 밖 결과(서프라이즈)에 대한 단기 반응은 이 월별 분석으로 잡히지 않아요. 결정일 전후에는 위 표보다 크게 움직일 수 있어요.</span></div>`}
+    <p class="hint" style="margin-top:8px">${P.damp>0?cal+' ':''}확률은 과거 1년 흔들림이 이어진다는 가정(로그정규)이라 위기 때의 급락은 실제로 더 자주 일어나요. 예측이 아니라 범위의 참고값이에요.</p>`;
 }
 document.addEventListener('click',(e)=>{const b=e.target.closest&&e.target.closest('[data-dspair]');if(b){dsPair=b.dataset.dspair;downside()}});
 function cbBox(h){
