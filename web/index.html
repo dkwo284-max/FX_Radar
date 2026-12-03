@@ -128,6 +128,13 @@ a{color:var(--accent)}
 .dirpick button, .seg button, button.more { min-height: 36px; }
 .dst{width:100%;border-collapse:collapse;font-size:14px}.dst td:first-child{white-space:nowrap}.dst th,.dst td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dst .r{text-align:right}.dst th{font-size:12.5px;color:var(--muted);font-weight:600}.tw{overflow-x:auto}
 #siglog td,#siglog th{vertical-align:middle;white-space:nowrap}
+.hitcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:6px 0 12px}
+.hitcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.hc-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.hc-v{font-size:28px;font-weight:800;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.hc-bar{position:relative;height:14px;border-radius:7px;background:var(--soft)}.hc-bar i{position:absolute;top:0;bottom:0}
+.hc-bar .ci{background:color-mix(in srgb,var(--accent) 30%,transparent);border-radius:7px}.hc-bar .pt{width:4px;margin-left:-2px;background:var(--accent);border-radius:2px}
+.hc-bar .half{left:50%;width:0;border-left:2px dashed var(--muted);top:-3px;bottom:-3px}.hc-bar .bt{width:0;border-left:2px solid var(--ink);top:-3px;bottom:-3px;opacity:.6}
+.hc-ax{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:2px 0 4px}.hc-vd{font-size:13px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -228,6 +235,8 @@ a{color:var(--accent)}
 
   <section class="panel" data-tab="log" id="lg-panel" hidden>
     <h2>지난 신호 성적표</h2>
+    <div id="lg-cards" class="hitcards"></div>
+    <p class="hint" style="margin:-4px 0 10px">막대: 진한 선 = 실제 적중률 · 옅은 띠 = 표본 수를 감안한 그럴 법한 범위(95%) · 점선 = 50%(동전 던지기) · 검은 선 = 과거 데이터로 검증한 적중률</p>
     <div id="lg-sum" class="hint"></div>
     <div class="tbl" id="siglog"></div>
   </section>
@@ -434,6 +443,16 @@ function siglog(){
   if(!F||!F.log){box.hidden=true;return}
   box.hidden=false;
   const hz=F.horizons, lg=F.log.slice().reverse();
+  // 기간별 적중률 카드: 실제 기록(채점 끝난 신호) 적중 %, 표본이 적을 때 그럴 법한 범위(윌슨 95% 구간), 50% 동전 던지기 선, 과거 검증 적중률
+  const wilson=(k,n)=>{if(!n)return[0,100];const z=1.96,p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,m=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return[Math.max(0,100*(c-m)),Math.min(100,100*(c+m))]};
+  $('#lg-cards').innerHTML=Object.entries(hz).map(([k,h])=>{const L=h.live||{},n=L.n||0,hit=L.hit||0,bt=h.backtest,[lo,hi]=wilson(hit,n),pct=n?Math.round(100*hit/n):null;
+    const verdict=!n?'아직 결과가 나온 신호가 없어요':n<10?`표본 ${n}건 — 아직 우연과 구별하기 어려워요`:lo>50?'동전 던지기(50%)보다 확실히 나아요':hi<50?'동전 던지기보다 못해요':'동전 던지기와 구별되지 않아요';
+    return `<div class="hitcard"><div class="hc-h"><b>${esc(h.name)}</b><span class="hint">${n?`${hit}/${n}회`:'채점 전'}${L.open?` · 대기 ${L.open}`:''}</span></div>
+      <div class="hc-v ${pct==null?'':pct>=50?'up':'down'}">${pct==null?'—':pct+'%'}</div>
+      <div class="hc-bar" role="img" aria-label="적중률 ${pct??'없음'}%, 그럴 법한 범위 ${Math.round(lo)}~${Math.round(hi)}%">${n?`<i class="ci" style="left:${lo}%;width:${Math.max(1,hi-lo)}%"></i><i class="pt" style="left:${pct}%"></i>`:''}<i class="half"></i>${bt?`<i class="bt" style="left:${bt.rate}%" title="과거 검증 ${bt.rate}%"></i>`:''}</div>
+      <div class="hc-ax"><span>0</span><span>50%</span><span>100</span></div>
+      <div class="hint">${n?`그럴 법한 범위 ${Math.round(lo)}~${Math.round(hi)}% · `:''}${bt?`과거 검증 ${bt.rate}% (${bt.n}회)`:'과거 검증 없음'}</div>
+      <div class="hc-vd">${verdict}</div></div>`}).join('');
   $('#lg-sum').innerHTML=Object.entries(hz).map(([k,h])=>`${esc(h.name)}: ${h.live&&h.live.n?`${h.live.hit}/${h.live.n}회 적중`:'채점 전'}${h.live&&h.live.open?` · 대기 ${h.live.open}건`:''}`).join(' · ');
   $('#siglog').innerHTML=lg.length?`<table><thead><tr><th>신호일</th><th>기간</th><th>방향</th><th class="r">그날 환율</th><th>결과</th></tr></thead><tbody>${lg.slice(0,40).map((e)=>`<tr><td class="num">${esc(e.date)}</td><td>${esc((hz[e.hz]||{}).name||e.hz)}</td><td class="${e.dir>0?'up':'down'}">${e.dir>0?'▲ 상승':'▼ 하락'}</td><td class="r num">${f2(e.rate)}</td><td>${e.ok==null?'<span class="hint">대기</span>':e.ok?'<span class="up">적중</span>':'<span class="down">빗나감</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="hint">아직 기록된 신호가 없어요. 중립이 아닌 신호가 나온 날부터 쌓여요.</p>';
 }
