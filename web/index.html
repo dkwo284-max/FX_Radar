@@ -123,6 +123,9 @@ a{color:var(--accent)}
 .cbr{padding:8px 0;border-top:1px solid var(--line,#e5e7eb)} .cbr:first-of-type{border-top:0}
 .cbh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap} .cbh .tag{font-size:.75rem;padding:1px 6px;border-radius:8px;background:var(--mid-bg)} .cbh .tag.u{background:var(--good-bg);color:var(--good)} .cbh .tag.d{background:var(--bad-bg);color:var(--bad)}
 .cbm{margin:4px 0 0;padding-left:18px;font-size:.88rem} .cbm li.inh{font-weight:600}
+/* 휴대폰 UI: 글자 최소 12px · 누르는 곳 36px */
+.gl span, .spark30 small, small, .hint { font-size: max(12px, .75rem); }
+.dirpick button, .seg button, button.more { min-height: 36px; }
 </style>
 </head>
 <body>
