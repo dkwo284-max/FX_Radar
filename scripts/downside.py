@@ -13,7 +13,7 @@ import math
 import statistics
 from datetime import date
 
-from forecast import _cal_end, cb_fresh, expected_move
+from forecast import WEIGHTS, _cal_end, cb_fresh, expected_move, f_momentum, f_position
 
 LEVELS = [2, 4, 6, 8]                                       # 지금보다 몇 % 아래
 HZ = [("1개월", 21), ("3개월", 63), ("6개월", 126)]          # 거래일
@@ -104,6 +104,108 @@ def probs_up(mu: float, sd: float, x: float) -> tuple[float, float]:
     return probs(-mu, sd, 100 * (1 - 1 / (1 + x / 100)))   # ln(1+x) = −ln(1−y) 인 y 로 바꿔 대칭 이용
 
 
+# ── 과거에서 확률 기울기: A. 비슷한 과거 상황, B. 신호 점수 보정 (지난 약 20년 일별 환율) ──
+HZ_MAP = {21: "short", 63: "mid", 126: "long"}            # 기간 → 전망 모델의 가격 요인 설정
+POS_BINS = [(0, 5), (5, 20), (20, 50), (50, 80), (80, 95), (95, 101)]
+SCORE_BINS = [(-9, -0.5), (-0.5, -0.12), (-0.12, 0.12), (0.12, 0.5), (0.5, 9)]
+
+
+def ninv(p: float) -> float:
+    lo, hi = -8.0, 8.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if ncdf(mid) < p else (lo, mid)
+    return (lo + hi) / 2
+
+
+def pos_pct(vals: list[float]) -> float:
+    last = vals[-1]
+    return 100 * sum(1 for v in vals if v <= last) / len(vals)
+
+
+def state(series: list[tuple[str, float]]) -> dict:
+    """지금 상태: 1년(251일) 범위 안 위치(%)와 최근 30거래일 변화(%)."""
+    vals = [v for _, v in series[-251:]]
+    r30 = 100 * (series[-1][1] / series[-31][1] - 1) if len(series) > 31 else 0.0
+    return {"pos": pos_pct(vals), "r30": r30}
+
+
+def pos_bin(p: float) -> int:
+    return next(i for i, (a, b) in enumerate(POS_BINS) if a <= p < b)
+
+
+def mom_bin(r30: float) -> int:
+    return 0 if r30 < -2 else 2 if r30 > 2 else 1
+
+
+def score_of(series: list[tuple[str, float]], days: int) -> float:
+    """전망 모델의 가격 요인(추세·위치)만으로 낸 점수 −1~+1 (backtest 와 같은 식)."""
+    hz = HZ_MAP[days]
+    past = series[-(502 if hz == "long" else 260):]
+    fs = {"momentum": f_momentum(past, hz)["score"], "position": f_position(past, hz)["score"]}
+    return sum(WEIGHTS[m][hz] * v for m, v in fs.items()) / sum(WEIGHTS[m][hz] * 2 for m in fs)
+
+
+def score_bin(x: float) -> int:
+    return next(i for i, (a, b) in enumerate(SCORE_BINS) if a <= x < b)
+
+
+def _cell() -> dict:
+    return {"n": 0, "up": 0, "ep": 0, "r": []}
+
+
+def history_tables(daily: list[tuple[str, float]]) -> dict:
+    """긴 일별 환율로 기간별 조건부 표: 상태(위치×30일 추세)·위치만·신호 점수 구간별로 h일 뒤에 올랐던 비율과 변화율 분위."""
+    vals = [v for _, v in daily]
+    out = {}
+    for days in (d for _, d in HZ):
+        cells: dict[str, dict] = {}
+        last_i: dict[str, int] = {}
+        for i in range(520, len(daily) - days):
+            seg = daily[i - 519:i + 1]
+            st = state(seg)
+            ret = 100 * (vals[i + days] / vals[i] - 1)
+            keys = [f"s{pos_bin(st['pos'])}{mom_bin(st['r30'])}", f"p{pos_bin(st['pos'])}"]
+            if i % 3 == 0:   # 점수 계산은 무거워서 3일에 하루만
+                keys.append(f"x{score_bin(score_of(seg, days))}")
+            for k in keys:
+                c = cells.setdefault(k, _cell())
+                c["n"] += 1
+                c["up"] += ret > 0
+                c["r"].append(ret)
+                if i - last_i.get(k, -10 ** 9) > days:   # 앞 사례와 기간이 겹치지 않으면 '다른 시기'
+                    c["ep"] += 1
+                last_i[k] = i
+        for c in cells.values():
+            r = sorted(c.pop("r"))
+            q = lambda f: round(r[min(len(r) - 1, int(f * len(r)))], 2)   # noqa: E731
+            c.update({"p10": q(0.1), "p50": q(0.5), "p90": q(0.9)})
+        out[str(days)] = cells
+    return {"from": daily[0][0], "to": daily[-1][0], "days": len(daily), "cells": out}
+
+
+def lean(series: list[tuple[str, float]], tables: dict | None, days: int) -> dict | None:
+    """지금 상태로 표를 찾아 '기간 끝에 오를 확률'. A(비슷한 상황)와 B(신호 점수)를 각각, 그리고 둘의 평균."""
+    if not tables or str(days) not in tables.get("cells", {}):
+        return None
+    cells, st = tables["cells"][str(days)], state(series)
+    a = cells.get(f"s{pos_bin(st['pos'])}{mom_bin(st['r30'])}")
+    a_kind = "위치+추세"
+    if not a or a["ep"] < 5:   # 같은 상황이 서로 다른 시기 5번도 없으면 위치만으로
+        a, a_kind = cells.get(f"p{pos_bin(st['pos'])}"), "위치"
+    x = score_of(series, days)
+    b = cells.get(f"x{score_bin(x)}")
+    lap = lambda c: (c["up"] + 1) / (c["n"] + 2) if c and c["n"] else None   # noqa: E731  표본이 적으면 50% 쪽으로
+    pa, pb = lap(a), lap(b)
+    ps = [p for p in (pa, pb) if p is not None]
+    if not ps:
+        return None
+    pick = lambda c: {k: c[k] for k in ("n", "up", "ep", "p10", "p50", "p90")} if c else None   # noqa: E731
+    return {"p_up": round(100 * sum(ps) / len(ps), 1), "a": {"p": round(100 * pa, 1) if pa else None, "kind": a_kind, **(pick(a) or {})},
+            "b": {"p": round(100 * pb, 1) if pb else None, "score": round(x, 2), **(pick(b) or {})},
+            "pos": round(st["pos"], 1), "r30": round(st["r30"], 2)}
+
+
 def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None], cb: dict | None, asof: str) -> dict:
     """spot: {"NZD": [(날짜, 원)], "USD": [(날짜, 원)]}. calib: {"NZD": calibrate(...), "USD": ...}."""
     fresh = cb_fresh(cb, asof)
@@ -117,6 +219,8 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
         beta = cal["beta"] if cal else 0.0
         damp = 1.0 if cal and abs(cal["t"]) >= 2 else 0.0   # 통계적으로 의미 있는 관계(|t| ≥ 2)가 없으면 금리 효과를 넣지 않음
         start = date.fromisoformat(asof)
+        tables = (calib.get("tables") or {}).get(pair)
+        leans = {days: lean(s, tables, days) for _, days in HZ}
         scen_out = []
         for key, label, extra in SCENARIOS:
             if key not in ("base", "kr", a):
@@ -130,8 +234,10 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
                 da += extra.get(a, 0.0) if has_meeting(banks.get(a), start, end) else 0.0
                 db += extra.get(bk, 0.0) if has_meeting(banks.get(bk), start, end) else 0.0
                 dd = da - db                                  # 금리 차(앞 통화 − 원화)의 예상 변화 %p
-                mu = beta * dd * damp / 100                   # 로그 수익률 기준 중심 이동
                 sd = vol * math.sqrt(days)
+                ln = leans.get(days)
+                base_mu = sd * ninv(ln["p_up"] / 100) if ln else 0.0   # 과거 근거로 기운 중심(기간 끝에 오를 확률이 p_up 이 되게)
+                mu = base_mu + beta * dd * damp / 100                 # + 금리 시나리오 효과(의미 있을 때만)
                 p = [probs(mu, sd, x) for x in LEVELS]
                 q = [probs_up(mu, sd, x) for x in LEVELS]
                 p_up = 1 - ncdf(-mu / sd) if sd > 0 else (1.0 if mu > 0 else 0.0)
@@ -141,6 +247,7 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
                              "p_up": round(100 * p_up, 1), "lo90": round(last * math.exp(mu - 1.645 * sd), 1), "hi90": round(last * math.exp(mu + 1.645 * sd), 1)})
             scen_out.append({"key": key, "label": label, "rows": rows})
         out["pairs"][pair] = {"last": round(last, 2), "date": s[-1][0], "vol": round(100 * vol * math.sqrt(252), 1),
+                              "lean": {h: leans[d] for h, d in HZ}, "hist": {k: tables[k] for k in ("from", "to", "days")} if tables else None,
                               "targets": [round(last * (1 - x / 100), 1) for x in LEVELS], "targets_up": [round(last * (1 + x / 100), 1) for x in LEVELS], "calib": cal, "damp": damp, "scenarios": scen_out}
     out["cb_used"] = bool(banks)
     return out

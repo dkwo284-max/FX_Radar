@@ -140,6 +140,9 @@ a{color:var(--accent)}
 @media (max-width:600px){.rt thead{display:none}.rt,.rt tbody{display:block}.rt tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rt td{border:0!important;padding:0!important;text-align:left!important;white-space:normal}.rt td.rt-name{grid-column:1/-1;margin-bottom:4px}.rt td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:12px;font-weight:400;display:block}}
 .dst tr.ds-now td{background:var(--soft);border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
+.ln{margin:2px 0 10px}.ln-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ln-h{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.ln-h b{font-size:15px}.ln-bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--bad) 45%,transparent);overflow:hidden}.ln-bar i{display:block;height:100%;background:var(--good)}
+.ln-why{margin-top:8px}.ln-why summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:32px;display:flex;align-items:center}.ln-why ul{margin:4px 0 0;padding-left:18px;display:grid;gap:6px}
 </style>
 </head>
 <body>
@@ -367,7 +370,8 @@ function downside(){
   const rows=up+now+dn;
   const sc=P.scenarios.map((s)=>`<tr><td>${esc(s.label)}</td>${s.rows.map((r,j)=>{const b=base.rows[j],d=r.touch[1]-b.touch[1];return `<td class="r num">${Math.round(r.center).toLocaleString('ko-KR')}원<br><span class="hint">▲${pc(r.p_up)} · +4% ${pc(r.up_touch[1])} · −4% ${pc(r.touch[1])}${s.key!=='base'&&Math.abs(d)>=0.5?` (${d>0?'+':''}${Math.round(d)}p)`:''}</span></td>`}).join('')}</tr>`).join('');
   const c=P.calib, cal=c?`과거 ${esc(c.from)}~${esc(c.to)} 월별 ${c.n}개월로 추정: 금리 차(${dsPair==='NZD'?'뉴질랜드':'미국'}−한국)가 1%p 오른 달에 환율이 평균 ${c.beta>0?'+':''}${c.beta}% 움직였어요. 관계 ${esc(c.strength)}(t ${c.t}, 설명력 ${Math.round(c.r2*100)}%).`:'금리-환율 관계를 아직 추정하지 못해 시나리오 효과 없이 흔들림만 반영했어요.';
-  $('#ds-body').innerHTML=`<p class="hint" style="margin:4px 0 8px">${nm} = ${f2(P.last)}원 (${esc(P.date)} ECB) · 최근 1년 연 변동성 ${P.vol}%. 위쪽(초록)은 오를 때, 아래쪽(빨강)은 내릴 때예요. 굵은 숫자 = 기간 안에 <b>한 번이라도</b> 그 환율에 닿을 확률, 작은 숫자 = 기간 <b>끝에</b> 그 너머에 있을 확률. 가운데 줄 = 기간 끝에 지금보다 높을(▲)·낮을(▼) 확률.</p>
+  $('#ds-body').innerHTML=`<p class="hint" style="margin:4px 0 8px">${nm} = ${f2(P.last)}원 (${esc(P.date)} ECB) · 최근 1년 연 변동성 ${P.vol}%. 위 카드의 오를/내릴 확률(과거 근거)로 중심을 기울여 계산했어요. 위쪽(초록)은 오를 때, 아래쪽(빨강)은 내릴 때예요. 굵은 숫자 = 기간 안에 <b>한 번이라도</b> 그 환율에 닿을 확률, 작은 숫자 = 기간 <b>끝에</b> 그 너머에 있을 확률. 가운데 줄 = 기간 끝에 지금보다 높을(▲)·낮을(▼) 확률.</p>
+    ${leanBox(P)}
     <div class="tw"><table class="dst">${head}${rows}</table></div>
     <p class="hint" style="margin:6px 0 0">90% 범위(기간 끝): ${base.rows.map((r)=>`${r.h} ${Math.round(r.lo90)}~${Math.round(r.hi90)}원`).join(' · ')}</p>
     <h3 style="margin:14px 0 6px;font-size:15px">금리 시나리오별</h3>
@@ -375,6 +379,21 @@ function downside(){
     <div class="tw"><table class="dst"><tr><th>시나리오</th>${base.rows.map((r)=>`<th class="r">${r.h}</th>`).join('')}</tr>${sc}</table></div>`
     :`<div class="fcn">${c?`과거 ${esc(c.from)}~${esc(c.to)} ${c.n}개월을 보면, 3개월 금리 차(${dsPair==='NZD'?'뉴질랜드':'미국'}−한국)가 바뀐 달에 ${dsPair}/KRW 가 일정한 방향으로 움직였다는 근거가 없었어요 (관계 ${esc(c.strength)}: t ${c.t}, 설명력 ${(c.r2*100).toFixed(1)}%). 그래서 한은·${dsPair==='NZD'?'RBNZ':'연준'} 추가 인상 시나리오도 위 확률과 거의 같다고 봐요 — 금리만으로 오르내림 방향을 말할 근거는 약해요.`:'금리-환율 관계를 아직 추정하지 못했어요.'}<br><span class="hint">금리 결정 당일의 예상 밖 결과(서프라이즈)에 대한 단기 반응은 이 월별 분석으로 잡히지 않아요. 결정일 전후에는 위 표보다 크게 움직일 수 있어요.</span></div>`}
     <p class="hint" style="margin-top:8px">${P.damp>0?cal+' ':''}확률은 과거 1년 흔들림이 이어진다는 가정(로그정규)이라 위기 때의 급락은 실제로 더 자주 일어나요. 예측이 아니라 범위의 참고값이에요.</p>`;
+}
+// 오를/내릴 확률의 근거: A 비슷한 과거 상황(1년 범위 위치+30일 추세), B 지금 신호 점수와 같은 구간이었을 때 — 지난 약 20년 일별 실제 결과
+function leanBox(P){
+  const L=P.lean||{}, hs=Object.keys(L).filter((h)=>L[h]); if(!hs.length)return '<p class="hint">과거 근거 표를 아직 만들지 못해 위아래를 같은 확률로 두었어요(다음 주간 갱신 때 채워져요).</p>';
+  const pc=(v)=>`${Math.round(v)}%`, sg=(v)=>`${v>0?'+':''}${v}%`;
+  const l0=L[hs[0]], H=P.hist||{};
+  const cell=(h)=>{const x=L[h],up=x.p_up,cls=up>=55?'up':up<=45?'down':'';return `<div class="ln-h"><span class="hint">${esc(h)} 뒤</span><b class="${cls}">${up>=50?'▲ 오를 확률 '+pc(up):'▼ 내릴 확률 '+pc(100-up)}</b><span class="ln-bar"><i style="width:${up}%"></i></span><span class="hint">A ${x.a&&x.a.p!=null?pc(x.a.p):'—'} · B ${x.b&&x.b.p!=null?pc(x.b.p):'—'}</span></div>`};
+  const a=l0.a||{}, b=l0.b||{};
+  return `<div class="ln"><div class="ln-g">${hs.map(cell).join('')}</div>
+    <details class="ln-why"><summary>근거 보기 · 지금 1년 범위 ${Math.round(l0.pos)}% 위치, 최근 30거래일 ${sg(l0.r30)}</summary>
+    <ul class="hint">
+      <li><b>A. 비슷한 과거 상황</b> (${esc(a.kind||'')} 같은 날): ${hs.map((h)=>{const x=L[h].a||{};return x.n?`${esc(h)} 뒤 ${x.up}/${x.n}일 상승 · 서로 다른 시기 ${x.ep}번 · 변화 중간값 ${sg(x.p50)} (10~90%: ${sg(x.p10)}~${sg(x.p90)})`:`${esc(h)} 표본 없음`}).join('<br>')}</li>
+      <li><b>B. 신호 점수 보정</b> (추세·위치 점수가 지금과 같은 구간이었던 날): ${hs.map((h)=>{const x=L[h].b||{};return x.n?`${esc(h)} 점수 ${x.score} → ${x.up}/${x.n}일 상승 · 서로 다른 시기 ${x.ep}번`:`${esc(h)} 표본 없음`}).join('<br>')}</li>
+      <li>자료: ECB 일별 환율 ${esc(H.from||'')}~${esc(H.to||'')}. 확률 = A·B 평균(표본이 적을수록 50% 쪽으로 당김). 같은 상황이 이어진 날들은 서로 겹쳐서, '서로 다른 시기' 수가 실제 근거의 크기예요.</li>
+    </ul></details></div>`;
 }
 document.addEventListener('click',(e)=>{const b=e.target.closest&&e.target.closest('[data-dspair]');if(b){dsPair=b.dataset.dspair;downside()}});
 function cbBox(h){

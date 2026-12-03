@@ -220,12 +220,14 @@ def fetch_calib() -> dict:
         except Exception as e:  # noqa: BLE001
             print(f"::warning::calib fx: {str(e)[:120]}")
     rows = sorted((j or {}).get("rates", {}).items())
-    nzd = ds.month_end([(d, r["KRW"]) for d, r in rows if "KRW" in r])
-    usd = ds.month_end([(d, r["KRW"] / r["USD"]) for d, r in rows if "KRW" in r and r.get("USD")])
+    nzd_d = [(d, r["KRW"]) for d, r in rows if "KRW" in r]
+    usd_d = [(d, r["KRW"] / r["USD"]) for d, r in rows if "KRW" in r and r.get("USD")]
+    nzd, usd = ds.month_end(nzd_d), ds.month_end(usd_d)
     year = int(CALIB_FROM[:4])
     rt = {c: _try(lambda sid=sid: fred_monthly(sid, year), f"fred long {c}") for c, sid in (("NZ", "IR3TIB01NZM156N"), ("KR", "IR3TIB01KRM156N"), ("US", "IR3TIB01USM156N"))}
     return {"NZD": ds.calibrate(nzd, rt["NZ"] or [], rt["KR"] or []) if rt["NZ"] and rt["KR"] else None,
-            "USD": ds.calibrate(usd, rt["US"] or [], rt["KR"] or []) if rt["US"] and rt["KR"] else None}
+            "USD": ds.calibrate(usd, rt["US"] or [], rt["KR"] or []) if rt["US"] and rt["KR"] else None,
+            "tables": {"NZD": ds.history_tables(nzd_d) if len(nzd_d) > 1500 else None, "USD": ds.history_tables(usd_d) if len(usd_d) > 1500 else None}}
 
 
 def _downside(rates: dict, extra: dict | None, prev: dict | None, now: datetime) -> dict | None:
@@ -287,9 +289,9 @@ def main() -> int:
         return 0  # 이전 데이터 유지
     extra = fetch_extra(start)
     pd_ = (prev or {}).get("downside") or {}
-    if not pd_.get("calib_at") or (now.date() - date.fromisoformat(pd_["calib_at"])).days >= 7:   # 긴 과거 추정은 7일에 한 번
+    if not pd_.get("calib_at") or (now.date() - date.fromisoformat(pd_["calib_at"])).days >= 7 or not (pd_.get("calib") or {}).get("tables"):   # 긴 과거 추정은 7일에 한 번
         got = _try(fetch_calib, "calib")
-        if got and (got.get("NZD") or got.get("USD")):
+        if got and (got.get("NZD") or got.get("USD") or any((got.get("tables") or {}).values())):
             extra["calib"] = got
     data = build(rates, prev, cfg, wise_quotes(int(cfg.get("send_amount", 1000))), now, extra)
     OUT.parent.mkdir(parents=True, exist_ok=True)

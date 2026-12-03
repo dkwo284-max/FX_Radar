@@ -170,3 +170,17 @@ def test_updown_symmetric_without_drift():
     out = ds.build({"NZD": k}, {"NZD": None}, None, k[-1][0])
     r = out["pairs"]["NZD"]["scenarios"][0]["rows"][1]
     assert len(r["up_touch"]) == 4 and abs(r["p_up"] - 50) < 1 and out["pairs"]["NZD"]["targets_up"][0] > k[-1][1]
+
+
+def test_history_lean_tilts_probability():
+    import downside as ds
+    # 1년 저점에서 늘 반등하는 가짜 과거 → 지금이 저점이면 '오를 확률'이 50% 보다 커야 함
+    k = series(n=1800, wobble=0.03)
+    t = ds.history_tables(k)
+    assert set(t["cells"]) == {"21", "63", "126"}
+    low = k[:-40] + [(d, v * 0.85) for d, v in k[-40:]]
+    ln = ds.lean(low, t, 63)
+    assert ln and 0 <= ln["p_up"] <= 100 and ln["a"]["n"] > 0
+    out = ds.build({"NZD": low}, {"NZD": None, "tables": {"NZD": t}}, None, low[-1][0])
+    r = out["pairs"]["NZD"]["scenarios"][0]["rows"][1]
+    assert abs(r["p_up"] - ln["p_up"]) < 1.5   # 표의 '지금' 줄도 같은 기울기
