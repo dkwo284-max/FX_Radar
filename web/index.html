@@ -96,7 +96,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 svg{display:block;width:100%;height:auto}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
-.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
 label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
 input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;min-width:0}
 .out{font-family:var(--mono);font-size:22px}
@@ -127,6 +127,7 @@ a{color:var(--accent)}
 .gl span, .spark30 small, small, .hint { font-size: max(12px, .75rem); }
 .dirpick button, .seg button, button.more { min-height: 36px; }
 .dst{width:100%;border-collapse:collapse;font-size:14px}.dst td:first-child{white-space:nowrap}.dst th,.dst td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dst .r{text-align:right}.dst th{font-size:12.5px;color:var(--muted);font-weight:600}.tw{overflow-x:auto}
+#siglog td,#siglog th{vertical-align:middle;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -203,7 +204,7 @@ a{color:var(--accent)}
       <label for="c-dir">방향<select id="c-dir"><option value="nz2kr">NZD → KRW</option><option value="kr2nz">KRW → NZD</option></select></label>
       <label for="c-amt">보낼 금액<input id="c-amt" type="text" value="1,000" inputmode="decimal" autocomplete="off" data-num><small class="hint" id="c-amt-ko"></small></label>
       <label for="c-fee">고정 수수료 (보내는 통화)<input id="c-fee" type="text" value="0" inputmode="decimal" autocomplete="off" data-num></label>
-      <label for="c-mar">환율 마진 % (은행·업체 스프레드)<input id="c-mar" type="number" min="0" max="10" step="0.1" value="0" inputmode="decimal"></label>
+      <label for="c-mar">환율 마진 % <span class="hint">(스프레드)</span><input id="c-mar" type="number" min="0" max="10" step="0.1" value="0" inputmode="decimal"></label>
     </div>
     <div><span class="hint">받는 금액 (추정)</span><div class="out" id="c-out">—</div><p class="hint" id="c-note"></p><div id="c-prov" class="hint"></div></div>
     <p class="hint">기준환율에 내가 쓰는 업체의 수수료와 마진을 넣어 계산합니다. 업체별 실제 견적은 아래 표를 보세요.</p>
