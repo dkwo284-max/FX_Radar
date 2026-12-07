@@ -143,6 +143,11 @@ a{color:var(--accent)}
 .ln{margin:2px 0 10px}.ln-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ln-h{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:10px;padding:8px}
 .ln-h b{font-size:15px}.ln-bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--bad) 45%,transparent);overflow:hidden}.ln-bar i{display:block;height:100%;background:var(--good)}
 .ln-why{margin-top:8px}.ln-why summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:32px;display:flex;align-items:center}.ln-why ul{margin:4px 0 0;padding-left:18px;display:grid;gap:6px}
+.rm-card{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:10px;font-size:13.5px}
+.rm-card.good{border-left-color:#0f9d58} .rm-card.bad{border-left-color:#d93025} .rm-card span{color:var(--muted);font-size:12.5px}
+.rm-form input,.rm-form select{min-height:36px}
+#rp-panel .calc>label,#rm-panel .calc>label{white-space:normal}
+#rp-panel .tbl,#rm-panel .tbl,#lg-panel .tbl{max-width:100%}
 </style>
 </head>
 <body>
@@ -580,5 +585,6 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 })();
 </script>
 <script src="planner.js"></script>
+<script src="remit.js"></script>
 </body>
 </html>
