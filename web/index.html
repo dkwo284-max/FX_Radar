@@ -167,6 +167,14 @@ a{color:var(--accent)}
 .lm-det summary{cursor:pointer;font-size:13px;min-height:32px;display:flex;align-items:center}.lm-det ul{margin:6px 0;padding-left:18px;display:grid;gap:4px;font-size:13px}.lm-src{font-size:12px!important}
 #mg-panel .calc>label{white-space:normal}#mg-panel .tbl{max-width:100%}
 #rm-kr[hidden]{display:none}
+.who-btn{margin-left:auto;font-size:13px;min-height:36px;padding:4px 12px}
+.who-panel .who-row{display:flex;gap:8px;flex-wrap:wrap}.who-panel .who-row input{flex:1 1 160px}.who-panel .who-row button{min-height:40px}
+/* 모바일: 탭마다 폭이 달라지지 않게 — 긴 입력 라벨 줄바꿈, 가로 넘침 차단, iOS 입력 확대(16px 미만) 방지 */
+.calc>label{white-space:normal!important;min-width:0}
+html,body{max-width:100%;overflow-x:clip}
+.wrap>*{min-width:0;max-width:100%}
+@media (max-width:600px){input,select,textarea{font-size:16px}.calc{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+
 .lm-ok{list-style:'✓ ';}.lm-ok li::marker{color:var(--good)}.lm-q{font-size:13px;display:block;margin-top:6px}
 .lm-faq{display:flex;flex-direction:column;gap:6px}.lm-faq>b{font-size:14px}.lm-faq details{border:1px solid var(--line);border-radius:10px;padding:2px 12px}.lm-faq summary{cursor:pointer;font-size:13.5px;font-weight:500;min-height:40px;display:flex;align-items:center}.lm-faq p{font-size:13.5px;margin:4px 0 6px}.lm-faq ul{margin:0 0 10px;padding-left:18px;display:grid;gap:4px;font-size:13px}
 </style>
@@ -537,7 +545,8 @@ function targets(){
   if(t.dn)parts.push(r<=t.dn?`🔔 지금 ${f2(r)}원 — KRW→NZD 목표 ${f2(t.dn)}원 아래예요`:`KRW→NZD 목표 ${f2(t.dn)}원까지 ${f2(r-t.dn)}원 (${((1-t.dn/r)*100).toFixed(1)}%)`);
   $('#t-st').textContent=parts.join(' · ')||'목표를 넣으면 지금 환율과의 거리를 보여 드려요.';
 }
-['#t-up','#t-dn'].forEach((sel)=>document.addEventListener('change',(e)=>{if(e.target.matches&&e.target.matches(sel)){const t=loadT(),v=parseFloat(e.target.value);t[sel==='#t-up'?'up':'dn']=isFinite(v)&&v>0?v:null;try{localStorage.setItem('fx.targets',JSON.stringify(t))}catch(err){};targets()}}));
+['#t-up','#t-dn'].forEach((sel)=>document.addEventListener('change',(e)=>{if(e.target.matches&&e.target.matches(sel)){const t=loadT(),v=parseFloat(e.target.value);t[sel==='#t-up'?'up':'dn']=isFinite(v)&&v>0?v:null;try{localStorage.setItem('fx.targets',JSON.stringify(t))}catch(err){};window.FXSync&&FXSync.saved('fx.targets');targets()}}));
+addEventListener('fx:sync',()=>{if(D)targets()});
 // 실시간 환율: 데일리 브리프·허브와 같은 출처(Coinbase 1분 갱신, 실패 시 ECB 고시). 신호·차트·예측은 하루 마감 값 그대로
 let LIVE=null;
 function nowRate(){return LIVE&&LIVE.v?LIVE.v:D.pairs.KRW.last}
@@ -605,6 +614,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
   .catch(()=>{$('#asof').textContent='';document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<div class="err">환율 데이터를 아직 만들지 못했습니다. 첫 자동 갱신 뒤에 다시 열어 주세요.</div>')});
 })();
 </script>
+<script src="sync.js"></script>
 <script src="limit.js"></script>
 <script src="planner.js"></script>
 <script src="remit.js"></script>

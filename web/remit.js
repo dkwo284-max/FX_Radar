@@ -9,7 +9,7 @@
   const LOG = 'fx.remits', PLAN = 'fx.remitPlan';
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Pacific/Auckland' });
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
-  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } window.FXSync?.saved(k); };   // 코드 연결 시 서버에도 저장
   let D = null;
 
   /** 그날(없으면 직전 고시일) 시장 환율 */
@@ -143,6 +143,7 @@
     store(PLAN, P); plan(); changed();
   });
   window.addEventListener('fx:limit', () => { if (D) plan(); });
+  window.addEventListener('fx:sync', () => { if (D) { report(); plan(); } });   // 코드 바꿈·서버에서 받아옴
 
   function mount(d) {
     D = d;

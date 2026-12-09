@@ -10,5 +10,6 @@ NZD/KRW 환율 추이와 송금 타이밍을 보여 주는 개인 앱입니다. 
 - 연간 송금 한도(송금 탭): 한국 → 해외 무증빙 송금 연 미화 10만 달러(2026년~, 전 금융권 합산)를 '내 송금 성적표' 기록으로 계산해 남은 한도를 NZD·원화로 보여 줍니다.
   규칙 숫자·확인 필요 항목·출처는 `web/data/remit-rules.json` 에만 있고(확인일 함께 갱신), 계산은 `web/limit.js`(검사: `node tests/limit_test.js`).
   송금 기록·월말 잔액은 브라우저 localStorage 에만 저장되고 저장소에 올라가지 않습니다.
+- 송금 관리 코드(`web/sync.js`): 상단 '👤 코드 연결'에 사람별 코드를 넣으면 송금 기록·정기 계획·월말 잔액·이주비 상한·목표 환율이 English Trainer 워커(`/api/appstate?app=fxradar`)에 코드별로 저장돼 기기 간에 이어집니다. 서버에는 코드의 해시만 키로 남고, 코드는 저장소에 적지 않습니다. 코드가 없으면 예전처럼 이 기기에만 저장.
 - 규정 감시: `scripts/rules_watch.py` 가 하루 한 번 국가법령정보센터 외국환거래규정 머리말(시행일·고시 번호)을 확인해 `web/data/rules-watch.json` 에 남기고, 바뀌면 텔레그램·My Hub 알림.
 - 로컬 확인: `python scripts/fx.py && python -m http.server -d web 8000`

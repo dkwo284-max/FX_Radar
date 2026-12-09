@@ -118,7 +118,7 @@
   const $ = (q) => document.querySelector(q);
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
-  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } window.FXSync?.saved(k); };   // 코드 연결 시 서버에도 저장
   const usd = (v) => `US$${Math.round(v).toLocaleString('en-US')}`;
   const nz = (v) => `NZ$${Math.round(v).toLocaleString('en-NZ')}`;
   const man = (v) => { const m = Math.round(v / 1e4); return m >= 1e4 ? `${Math.floor(m / 1e4)}억${m % 1e4 ? ` ${(m % 1e4).toLocaleString('ko-KR')}만` : ''} 원` : `${m.toLocaleString('ko-KR')}만 원`; };
@@ -232,6 +232,7 @@
     store(ECAP, parseFloat(String(e.target.value).replace(/[^\d.]/g, '')) || 0); migPanel();
   });
   window.addEventListener('fx:remits', renderAll);
+  window.addEventListener('fx:sync', () => { if (D && R) renderAll(); });
 
   function mount(d) {
     D = d; if (!D?.series?.USD) return;
