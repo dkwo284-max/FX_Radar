@@ -7,4 +7,8 @@ NZD/KRW 환율 추이와 송금 타이밍을 보여 주는 개인 앱입니다. 
 - 목표 환율: `config.json` 의 `alerts` 에 원 단위로 넣으면, 그 선을 넘는 날 기록되고 My Hub 경고에 뜹니다.
   저장소 Secrets 에 `TELEGRAM_BOT_TOKEN`·`TELEGRAM_CHAT_ID` 가 있으면 텔레그램으로도 보냅니다.
 - 갱신: `.github/workflows/update.yml` (평일 UTC 16:37, 예비 20:07). AI 사용 0회.
+- 연간 송금 한도(송금 탭): 한국 → 해외 무증빙 송금 연 미화 10만 달러(2026년~, 전 금융권 합산)를 '내 송금 성적표' 기록으로 계산해 남은 한도를 NZD·원화로 보여 줍니다.
+  규칙 숫자·확인 필요 항목·출처는 `web/data/remit-rules.json` 에만 있고(확인일 함께 갱신), 계산은 `web/limit.js`(검사: `node tests/limit_test.js`).
+  송금 기록·월말 잔액은 브라우저 localStorage 에만 저장되고 저장소에 올라가지 않습니다.
+- 규정 감시: `scripts/rules_watch.py` 가 하루 한 번 국가법령정보센터 외국환거래규정 머리말(시행일·고시 번호)을 확인해 `web/data/rules-watch.json` 에 남기고, 바뀌면 텔레그램·My Hub 알림.
 - 로컬 확인: `python scripts/fx.py && python -m http.server -d web 8000`

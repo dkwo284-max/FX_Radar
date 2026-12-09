@@ -78,7 +78,7 @@
       const n = r.id === 'smallremit' ? Math.max(st.splits, 1) : st.splits;
       const per = st.amount / n;
       const got = received(r, per, rate) * n;
-      const capKRW = 100000 / (D.pairs.USD?.last || 0.6) * rate; // 미화 10만 달러의 원화 환산(대략)
+      const capKRW = window.FXLimit?.st?.remKRW ?? 100000 / (D.pairs.USD?.last || 0.6) * rate; // 올해 남은 무증빙 한도(한도 미터) — 없으면 미화 10만 달러의 원화 환산(대략)
       const blocked = r.id === 'smallremit' && st.amount > capKRW;
       const fit = r.fits.includes(st.purpose);
       return { r, got, loss: ideal - got, blocked, fit, capKRW };
@@ -114,7 +114,7 @@
 
       <h3 class="ph">경로 비교 <span class="hint">안전·규정 준수 순</span></h3>
       <div class="tbl"><table class="rt"><thead><tr><th>경로</th><th>안전성</th><th class="r">받는 금액</th><th class="r">비용</th><th>소요</th><th>한도</th></tr></thead><tbody>
-        ${rows.map((x) => `<tr class="${!x.fit || x.blocked ? 'dim' : ''}"><td class="rt-name"><b>${esc(x.r.l)}</b>${!x.fit ? '<br><small>이 목적에 맞지 않음</small>' : x.blocked ? '<br><small>한도 초과</small>' : ''}</td><td data-l="안전성">${esc(x.r.safe)}</td>
+        ${rows.map((x) => `<tr class="${!x.fit || x.blocked ? 'dim' : ''}"><td class="rt-name"><b>${esc(x.r.l)}</b>${!x.fit ? '<br><small>이 목적에 맞지 않음</small>' : x.blocked ? '<br><small>남은 연간 한도 초과</small>' : ''}</td><td data-l="안전성">${esc(x.r.safe)}</td>
           <td class="r num" data-l="받는 금액">${nzd(x.got)}</td><td class="r num" data-l="비용">${nzd(x.loss)} <small>${(x.loss / ideal * 100).toFixed(2)}%</small></td><td data-l="소요">${esc(x.r.speed)}</td><td data-l="한도"><small>${esc(x.r.limit)}</small></td></tr>`).join('')}
       </tbody></table></div>
       <ul class="pnotes">${ROUTES.map((r) => `<li><b>${esc(r.l)}</b>: ${esc(r.note)}</li>`).join('')}</ul>
@@ -172,5 +172,6 @@
   }
 
   window.addEventListener('fx:data', (e) => render(e.detail));
+  window.addEventListener('fx:limit', () => { if (window.__FX) render(window.__FX); });
   if (window.__FX) render(window.__FX);
 })();
