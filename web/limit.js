@@ -124,7 +124,7 @@
   const man = (v) => { const m = Math.round(v / 1e4); return m >= 1e4 ? `${Math.floor(m / 1e4)}억${m % 1e4 ? ` ${(m % 1e4).toLocaleString('ko-KR')}만` : ''} 원` : `${m.toLocaleString('ko-KR')}만 원`; };
   const kDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });   // 한도는 한국 날짜 기준
   const ym = (m) => `${+m.slice(5, 7)}월`;
-  const MODE = 'fx.limitMode', FA = 'fx.faBal';
+  const MODE = 'fx.limitMode', FA = 'fx.faBal', ECAP = 'fx.emigCap';
   let D = null, R = null, W = null;
 
   function bars(st) {
@@ -162,12 +162,15 @@
         <span>${st.remKRW == null ? '' : `지금 환율로 약 <b>${nz(st.remNZD)}</b> · <b>${man(st.remKRW)}</b> 더 보낼 수 있어요`}</span></div>
       <div class="lm-meter ${full ? 'full' : warn ? 'warn' : ''}" role="meter" aria-valuemin="0" aria-valuemax="${st.limit}" aria-valuenow="${Math.round(st.used)}" aria-label="한도 사용률"><i style="width:${Math.min(100, st.pct)}%"></i><em style="left:80%" title="80%"></em></div>
       <div class="lm-sub hint"><span>사용 ${usd(st.used)} / ${usd(st.limit)} (${st.pct.toFixed(1)}%)${st.est ? ` · ${st.est}건은 ECB 환율로 추정` : ''}${st.usedDoc ? ` · 증빙 송금 ${usd(st.usedDoc)}는 제외` : ''}</span><span>${resetLine}</span></div>
-      ${full ? `<div class="rm-card bad"><b>한도를 다 썼어요</b><span>${esc(R.after_limit_note)}</span></div>` : warn ? `<div class="rm-card bad"><b>한도의 ${Math.round(st.pct)}%를 썼어요</b><span>남은 ${usd(st.rem)}를 넘기면 이후는 은행에서 건당 ${usd(R.after_limit_per_tx_usd)} 이하이거나 증빙 송금만 가능해요.</span></div>` : ''}
+      ${full ? `<div class="rm-card bad"><b>한도를 다 썼어요</b><span>${esc(R.after_limit_note)}</span></div>` : warn ? `<div class="rm-card bad"><b>한도의 ${Math.round(st.pct)}%를 썼어요</b><span>남은 ${usd(st.rem)}를 넘기면 이후는 건당 ${usd(R.after_limit_per_tx_usd)} 이내이거나, 서류로 확인받는 송금·해외예금 신고를 거친 송금만 가능해요.</span></div>` : ''}
       ${paceLine || planLine ? `<p class="lm-pace">${[paceLine, planLine].filter(Boolean).join('<br>')}</p>` : ''}
       ${st.n || st.usedDoc ? bars(st) : `<p class="hint">'기록' 탭의 '내 송금 성적표'에 한국 → 뉴질랜드 송금(KRW → NZD)을 넣으면 여기서 올해 쓴 금액과 남은 한도를 계산해요. 송금 영수증의 미화 금액을 넣으면 더 정확해요.</p>`}
-      <p class="hint">${mode === 'rolling' ? '최근 12개월 기준은 비교용이에요 — ' : ''}'연간'이 1월 1일 기준인지 최근 12개월 기준인지는 <b>확인 필요</b>예요. 기록은 이 기기에만 저장돼요. 한도 80%·100%에 닿으면 같은 기기에서 연 My Hub '내 알림'에 떠요.</p>
+      <p class="hint">${esc(R.period_note)} ${esc(R.notify_note)} 기록은 이 기기에만 저장돼요. 한도 80%·100%에 닿으면 같은 기기에서 연 My Hub '내 알림'에 떠요.</p>
       <div id="lm-watch"></div>
-      <details class="lm-det"><summary>⚠️ 확인 필요 ${R.unverified.length}가지 · 규칙 확인일 ${esc(R.checked)}</summary><ul>${R.unverified.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <details class="lm-det"><summary>📜 규정 원문 확인 ${(R.verified || []).length}가지 · ⚠️ 확인 필요 ${R.unverified.length}가지 · 확인일 ${esc(R.checked)}</summary>
+        <p class="hint">기준: ${esc(R.basis || '')}</p>
+        <ul class="lm-ok">${(R.verified || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        <b class="lm-q">확인 필요</b><ul>${R.unverified.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         <p class="hint">${esc(R.annual_scope)} · 한도 미화 ${R.annual_usd.toLocaleString('en-US')}달러 (${esc(R.effective)}부터)</p>
         <ul class="lm-src">${[...(R.links || []), ...(R.sources || [])].map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join('')}</ul></details>`;
     watchCard();
@@ -177,9 +180,10 @@
     const el = $('#lm-watch'); if (!el) return;
     if (!W?.current) { el.innerHTML = W ? `<p class="hint">규정 감시: 아직 확인 전이에요.</p>` : ''; return; }
     const c = W.current, last = (W.history || [])[0], today = kDay();
-    const recentEff = c.eff && days(c.eff, today) <= 60, recentChg = last && days(last.detected, today) <= 60;
+    const reviewed = W.reviewed_no && W.reviewed_no === c.no;   // 이 판의 한도 조항을 사람이 원문으로 확인함
+    const recentEff = !reviewed && c.eff && days(c.eff, today) <= 60, recentChg = !reviewed && last && days(last.detected, today) <= 60;
     el.innerHTML = `<div class="rm-card ${recentChg || recentEff ? 'bad' : ''}"><b>규정 감시 · ${esc(W.name || '외국환거래규정')} ${esc(c.issuer || '')}고시 제${esc(c.no)}호 (시행 ${esc(c.eff)})</b>
-      <span>${recentChg ? `${esc(last.detected)}에 바뀐 걸 감지했어요 (제${esc(last.from?.no)}호 → 제${esc(last.to?.no)}호). 위 한도 숫자가 그대로인지 원문을 확인해 주세요.` : recentEff ? `최근(${esc(c.eff)})에 개정됐어요. 무증빙 한도 조항이 바뀌었는지는 <b>확인 필요</b>예요.` : '최근 60일 동안 바뀐 게 없어요.'}
+      <span>${recentChg ? `${esc(last.detected)}에 바뀐 걸 감지했어요 (제${esc(last.from?.no)}호 → 제${esc(last.to?.no)}호). 위 한도 숫자가 그대로인지 원문을 확인해 주세요.` : recentEff ? `최근(${esc(c.eff)})에 개정됐어요. 무증빙 한도 조항이 바뀌었는지는 <b>확인 필요</b>예요.` : reviewed ? `이 판의 무증빙 한도 조항(제4-3조·제7-2조)은 원문으로 확인했어요 (${esc(W.reviewed_on || '')}).` : '최근 60일 동안 바뀐 게 없어요.'}
       마지막 확인 ${esc(W.checked || '—')}${W.error ? ` · 최근 확인 실패(${esc(W.fails || 1)}회)` : ''} · <a href="${esc(W.url)}" target="_blank" rel="noopener">원문 보기</a></span></div>`;
   }
 
@@ -187,13 +191,17 @@
     const box = $('#mg-panel'); if (!box || !D || !R) return;
     const st = calc(load('fx.remits', []), D.series, R, kDay(), 'calendar');
     const fa = faCheck(load(FA, []), D.series, R.fa_report_krw);
-    const ep = Math.min(100, (st.emigTotal / R.emig_usd) * 100);
+    const cap = +load(ECAP, 0) || 0, ep = cap ? Math.min(100, (st.emigTotal / cap) * 100) : 0, over = cap && st.emigTotal > cap;
     const lastM = new Date(Date.UTC(+kDay().slice(0, 4), +kDay().slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
     box.innerHTML = `<h2>이주 자금 점검 <span class="hint">이 기기에만 저장</span></h2>
-      <div class="rm-card ${st.emigTotal > R.emig_usd ? 'bad' : ''}"><b>해외이주비 트랙 · 누계 ${usd(st.emigTotal)}</b>
+      <div class="rm-card ${over ? 'bad' : ''}"><b>해외이주비 트랙 · 누계 ${usd(st.emigTotal)}${cap ? ` / 자금출처확인서 ${usd(cap)}` : ''}</b>
         <span>${esc(R.emig_note)}</span>
-        <div class="lm-meter sm ${st.emigTotal > R.emig_usd ? 'full' : ''}" aria-hidden="true"><i style="width:${ep}%"></i></div>
-        <span>${st.emigTotal > R.emig_usd ? `<b>미화 ${R.emig_usd.toLocaleString('en-US')}달러를 넘었어요 → 자금출처확인서가 필요해요.</b>` : `미화 ${R.emig_usd.toLocaleString('en-US')}달러까지 ${usd(Math.max(0, R.emig_usd - st.emigTotal))} 남았어요.`} 송금 성적표에서 증빙을 '해외이주비'로 고른 기록만 더해요. 세대 합산 기준이라 다른 가족이 보낸 이주비는 여기 없어요. 발급 기관 표기가 출처마다 엇갈려 <b>확인 필요</b>예요.</span></div>
+        <span>${esc(R.emig_pre_note)}</span>
+        ${cap ? `<div class="lm-meter sm ${over ? 'full' : ''}" aria-hidden="true"><i style="width:${ep}%"></i></div>
+        <span>${over ? `<b>자금출처확인서 금액을 ${usd(st.emigTotal - cap)} 넘었어요 → 확인서를 다시 받아야 해요.</b>` : `확인서 범위에서 ${usd(cap - st.emigTotal)} 남았어요.`}</span>` : ''}
+        <span>송금 성적표에서 증빙을 '해외이주비'로 고른 기록만 더해요. 받은 자금출처확인서 금액(미화)을 넣으면 남은 범위를 보여 줘요.</span>
+        <div class="calc rm-form"><label>자금출처확인서 금액 (USD)<input id="em-cap" type="text" inputmode="decimal" value="${cap ? Math.round(cap).toLocaleString('en-US') : ''}" placeholder="예: 300,000" data-num></label></div></div>
+      <div class="rm-card"><b>본인 명의 뉴질랜드 계좌로 보낼 때 (해외예금)</b><span>${esc(R.deposit_note)}</span></div>
       <div class="rm-card ${fa.due.length ? 'bad' : ''}"><b>해외금융계좌 신고 점검 · 기준 ${man(R.fa_report_krw)}</b>
         <span>${esc(R.fa_note)} 뉴질랜드 계좌 잔액 합계를 달마다 넣으면 그 달 말일 ECB 환율로 원화로 바꿔 봐요. 다른 통화 계좌는 NZD로 바꿔 더해 넣어 주세요.</span>
         ${fa.due.length ? `<span><b>${fa.due.map((x) => `${x.year}년 중 5억 원을 넘은 달이 있어요 → ${x.file.slice(0, 4)}년 6월 신고 대상일 수 있어요`).join(' · ')}</b> (실제 판정은 국세청 고시 환율·거주자 여부로 — 세무사 확인 권장)</span>` : ''}</div>
@@ -217,6 +225,10 @@
     }
     const del = e.target.closest('[data-fadel]');
     if (del) { store(FA, load(FA, []).filter((x) => x.m !== del.dataset.fadel)); migPanel(); }
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'em-cap') return;
+    store(ECAP, parseFloat(String(e.target.value).replace(/[^\d.]/g, '')) || 0); migPanel();
   });
   window.addEventListener('fx:remits', renderAll);
 

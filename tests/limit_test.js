@@ -1,7 +1,7 @@
 // node tests/limit_test.js — 한도 계산(web/limit.js) 검사
 const assert = require('assert');
 const L = require('../web/limit.js');
-const R = { annual_usd: 100000, after_limit_per_tx_usd: 5000, emig_usd: 100000, fa_report_krw: 5e8 };
+const R = { annual_usd: 100000, after_limit_per_tx_usd: 5000, fa_report_krw: 5e8 };
 // 2026-01-01 ~ 2026-12-31 매일: NZD 1 = 800원, NZD 1 = 0.6 USD → 1달러 = 1333.33원
 const s = { d: [], KRW: [], USD: [] };
 for (let t = Date.UTC(2025, 0, 1); t <= Date.UTC(2026, 11, 31); t += 864e5) { s.d.push(new Date(t).toISOString().slice(0, 10)); s.KRW.push(800); s.USD.push(0.6); }
