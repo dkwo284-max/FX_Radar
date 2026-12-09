@@ -1,0 +1,33 @@
+name: Probe rule sources (temporary)
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch
+        run: |
+          mkdir -p /tmp/raw && cd /tmp/raw
+          UA="Mozilla/5.0 (compatible; FXRadarBot/1.0; +https://github.com/dkwo284-max/FX_Radar)"
+          i=0
+          for u in \
+            "https://www.law.go.kr/%ED%96%89%EC%A0%95%EA%B7%9C%EC%B9%99/%EC%99%B8%EA%B5%AD%ED%99%98%EA%B1%B0%EB%9E%98%EA%B7%9C%EC%A0%95" \
+            "https://www.law.go.kr/LSW/admRulInfoP.do?admRulId=22029" \
+            "https://www.law.go.kr/LSW/admRulLsInfoR.do?admRulId=22029&chrClsCd=010202&joTpYn=Y&languageType=KO" \
+            "https://www.law.go.kr/LSW/admRulInfoP.do?admRulId=22029&efYd=0" \
+            "https://news.google.com/rss/search?q=%EC%99%B8%EA%B5%AD%ED%99%98%EA%B1%B0%EB%9E%98%EA%B7%9C%EC%A0%95+%EA%B0%9C%EC%A0%95+when:60d&hl=ko&gl=KR&ceid=KR:ko" \
+            "https://news.google.com/rss/search?q=%EB%AC%B4%EC%A6%9D%EB%B9%99+%ED%95%B4%EC%99%B8%EC%86%A1%EA%B8%88+%ED%95%9C%EB%8F%84+when:60d&hl=ko&gl=KR&ceid=KR:ko" \
+            ; do
+            i=$((i+1)); code=$(curl -sL -A "$UA" -o "f$i.html" -w "%{http_code} %{size_download} %{url_effective}" --max-time 40 "$u" || echo ERR)
+            echo "f$i $code" >> _log.txt
+          done
+          # 첫 페이지 안의 iframe/본문 주소 따라가기
+          grep -oE '(admRulSeq|lsiSeq)=[0-9]+' f*.html | sort -u | head -20 >> _log.txt || true
+          grep -oE 'src="[^"]*admRul[^"]*"' f*.html | sort -u | head -10 >> _log.txt || true
+          cat _log.txt
+      - name: Push raw
+        run: |
+          cd /tmp/raw && git init -q && git checkout -q -b rules-raw
+          git config user.name probe && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm raw
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" rules-raw
