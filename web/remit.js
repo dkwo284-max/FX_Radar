@@ -106,6 +106,9 @@
     const LS = window.FXLimit?.st;
     if (dir === 'kr2nz' && LS) sched = window.FXLimit.capSchedule(sched, LS, new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }));
     const cutSum = sched.reduce((a, x) => a + x.cut, 0);
+    // 추세 차트(전망 탭)에 예정일을 표시하도록 알림
+    window.FXPlanSched = amt ? { dir, sched: sched.filter((x) => x.a > 0).map((x) => ({ d: x.d, a: x.a })) } : null;
+    window.dispatchEvent(new Event('fx:plan'));
     const why = [p1 == null ? '' : `1개월 뒤 NZD/KRW 가 지금보다 높을 확률 ${p1}%${p3 != null ? `(3개월 ${p3}%)` : ''}`, pos == null ? '' : `지금 환율은 1년 중 ${Math.round(pos)}% 위치`].filter(Boolean).join(' · ');
     const verdict = Math.abs(tilt) < 0.1 ? '균등하게 나눠 보내기' : tilt > 0 ? `이번 달에 ${Math.round(tilt * 100)}% 더 보내기 (앞당기기)` : `이번 달은 ${Math.round(-tilt * 100)}% 덜 보내고 뒤로 미루기`;
     box.innerHTML = `<h2>정기 송금 분할 계획 <span class="hint">3개월 단위</span></h2>

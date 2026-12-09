@@ -13,15 +13,15 @@
 /* Layout: 큰 환율 숫자와 두 방향 신호 → 기간별 차트 → 송금 계산기 → 업체 견적 → 다른 통화·알림 기록 */
 :root{
   --bg:#f2f5f6; --surface:#ffffff; --ink:#14212a; --muted:#5a6b77; --line:#d6dfe4; --soft:#e7edf0;
-  --accent:#0d6e8a; --kr:#c2402e; --nz:#1d6fd1; --good:#25804f; --good-bg:#daf1e3; --bad:#b4442f; --bad-bg:#f8e0da; --mid-bg:#eceff1;
+  --accent:#0d6e8a; --kr:#c2402e; --nz:#1d6fd1; --good:#25804f; --good-bg:#daf1e3; --bad:#b4442f; --bad-bg:#f8e0da; --mid-bg:#eceff1; --c-nzd:#1d6fd1; --c-krw:#d9622b;
   --font:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0f1c24; --surface:#16252f; --ink:#e3ecf1; --muted:#97a9b4; --line:#273a46; --soft:#1c2e39;
-  --accent:#58c1e0; --kr:#ff8e7d; --nz:#7db4ff; --good:#7fd6a2; --good-bg:#173d29; --bad:#ff9a85; --bad-bg:#45231c; --mid-bg:#1f313c; color-scheme:dark}}
+  --accent:#58c1e0; --kr:#ff8e7d; --nz:#7db4ff; --good:#7fd6a2; --good-bg:#173d29; --bad:#ff9a85; --bad-bg:#45231c; --mid-bg:#1f313c; --c-nzd:#4f9cf0; --c-krw:#e76624; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f1c24; --surface:#16252f; --ink:#e3ecf1; --muted:#97a9b4; --line:#273a46; --soft:#1c2e39;
-  --accent:#58c1e0; --kr:#ff8e7d; --nz:#7db4ff; --good:#7fd6a2; --good-bg:#173d29; --bad:#ff9a85; --bad-bg:#45231c; --mid-bg:#1f313c; color-scheme:dark}
+  --accent:#58c1e0; --kr:#ff8e7d; --nz:#7db4ff; --good:#7fd6a2; --good-bg:#173d29; --bad:#ff9a85; --bad-bg:#45231c; --mid-bg:#1f313c; --c-nzd:#4f9cf0; --c-krw:#e76624; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
   padding-block:calc(18px + env(safe-area-inset-top,0px)) calc(40px + env(safe-area-inset-bottom,0px));
@@ -175,6 +175,54 @@ html,body{max-width:100%;overflow-x:clip}
 .wrap>*{min-width:0;max-width:100%}
 @media (max-width:600px){input,select,textarea{font-size:16px}.calc{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
 
+/* 시각화: 추세 차트(앞으로 칸·확률 사다리·신호 띠·내 송금·예정일) · 원인 분해 막대 · 업체 견적 점 그래프 · 나눠 보내기 범위 띠 */
+#chart{position:relative;min-height:180px}
+#chart svg{touch-action:pan-y;overflow:visible}
+.ch-tip{position:absolute;z-index:3;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.16);max-width:min(260px,80%)}
+.ch-tip b{font-family:var(--mono);font-weight:500}
+.legend svg{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:3px}
+.legend i+i,.legend svg+svg{margin-left:-2px}
+.ch-cap{font-size:12.5px;color:var(--muted)}
+.hb{display:grid;gap:12px}
+.hb-ax{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.dcr{display:grid;grid-template-columns:62px minmax(0,1fr);gap:3px 10px;align-items:center}
+.dcr .k{display:flex;flex-direction:column;line-height:1.25;font-size:13px}
+.dcr .k b{font-family:var(--mono);font-weight:500}
+.dct{position:relative;height:18px}
+.dct::before{content:"";position:absolute;left:50%;top:-5px;bottom:-5px;border-left:1px dashed var(--muted);opacity:.7}
+.dct i{position:absolute;top:3px;bottom:3px}
+.dct i.n{background:var(--c-nzd)} .dct i.k{background:var(--c-krw)}
+.dct em{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.dcr .sub{grid-column:2;font-size:12px;color:var(--muted)}
+.vt summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:32px;display:flex;align-items:center}
+.qv{display:grid;gap:12px}
+.qr{display:grid;grid-template-columns:minmax(88px,28%) minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.qr .nm{display:flex;flex-direction:column;line-height:1.3;font-size:13.5px;min-width:0}
+.qr .nm span{font-family:var(--mono);font-size:13px}
+.qt{position:relative;height:22px}
+.qt::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.qt .gap{position:absolute;top:50%;height:4px;margin-top:-2px;background:color-mix(in srgb,var(--bad) 55%,transparent);border-radius:2px}
+.qt .dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 2px var(--surface)}
+.qt .dot.best{background:var(--accent)} .qt .dot.mine{background:var(--surface);border:2px solid var(--ink)}
+.qr .gp{font-size:12.5px;text-align:right;white-space:nowrap;line-height:1.3}
+.qr .gp b{font-family:var(--mono);font-weight:500}
+.qr .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.spv{display:grid;gap:8px}
+.spr{display:grid;grid-template-columns:96px minmax(0,1fr) 58px;gap:4px 10px;align-items:center;font-size:13px}
+.spr.on>span:first-child{font-weight:700}
+.spt{position:relative;height:18px}
+.spt::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.spt i{position:absolute;top:2px;bottom:2px;border-radius:4px;background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.spt i.c{top:5px;bottom:5px;background:color-mix(in srgb,var(--accent) 55%,transparent)}
+.spr.on .spt i.c{background:var(--accent)}
+.spt em{position:absolute;top:-1px;bottom:-1px;width:2px;margin-left:-1px;background:var(--ink)}
+.spt b{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+.spr .w{font-family:var(--mono);font-size:12.5px;text-align:right}
+.sp-ax{position:relative;height:16px;font-size:11.5px;color:var(--muted)}
+.sp-ax span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono)}
+.sp-ax span:first-child{transform:none}.sp-ax span:last-child{transform:translateX(-100%)}
+@media (max-width:480px){.spr{grid-template-columns:78px minmax(0,1fr) 52px;gap:4px 8px}.qr{grid-template-columns:minmax(80px,30%) minmax(0,1fr) auto}}
 .lm-ok{list-style:'✓ ';}.lm-ok li::marker{color:var(--good)}.lm-q{font-size:13px;display:block;margin-top:6px}
 .lm-faq{display:flex;flex-direction:column;gap:6px}.lm-faq>b{font-size:14px}.lm-faq details{border:1px solid var(--line);border-radius:10px;padding:2px 12px}.lm-faq summary{cursor:pointer;font-size:13.5px;font-weight:500;min-height:40px;display:flex;align-items:center}.lm-faq p{font-size:13.5px;margin:4px 0 6px}.lm-faq ul{margin:0 0 10px;padding-left:18px;display:grid;gap:4px;font-size:13px}
 </style>
@@ -238,12 +286,13 @@ html,body{max-width:100%;overflow-x:clip}
       <div class="seg" id="range" role="group" aria-label="기간"></div>
     </div>
     <div id="chart"></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>NZD/KRW</span><span><i style="background:var(--muted)"></i>30일 평균</span><span><i style="background:var(--good)"></i>목표(이상)</span><span><i style="background:var(--bad)"></i>목표(이하)</span><span><i style="background:var(--accent);opacity:.3"></i>앞으로의 범위(68%·90%)</span></div>
+    <div class="legend" id="ch-leg"></div>
+    <p class="ch-cap" id="ch-cap"></p>
   </section>
 
   <section class="panel" data-tab="outlook" id="dc-panel" hidden>
     <h2>누구 때문에 움직였나 <span class="hint">NZD/KRW = NZD/USD × USD/KRW</span></h2>
-    <div class="tbl" id="decomp"></div>
+    <div id="decomp"></div>
     <p class="hint" id="dc-text"></p>
   </section>
 
@@ -269,8 +318,8 @@ html,body{max-width:100%;overflow-x:clip}
       <h2>한 번에 보낼까, 나눠 보낼까</h2>
       <div class="seg" id="sp-n" role="group" aria-label="나누는 횟수"></div>
     </div>
-    <div class="tbl" id="split"></div>
-    <p class="hint">위 '전망' 탭에서 고른 기간 동안 같은 간격으로 나눠 보낼 때 평균 환율이 놓일 범위(68%)예요. 과거 1년 변동성만으로 계산했고 방향은 넣지 않았어요. 나눌수록 평균은 그대로지만 범위가 좁아져요.</p>
+    <div id="split"></div>
+    <p class="hint">'전망' 탭에서 고른 기간 동안 같은 간격으로 나눠 보낼 때 평균 환율이 놓일 범위예요(진한 띠 68%, 옅은 띠 90%). 과거 1년 변동성만으로 계산했고 방향은 넣지 않았어요. 나눌수록 평균은 그대로지만 범위가 좁아져요.</p>
   </section>
 
   <section class="panel" data-tab="send" id="planner" aria-label="큰돈 송금 플래너"><h2>큰돈 송금 플래너</h2><p class="hint">불러오는 중…</p></section>
@@ -326,32 +375,123 @@ try{fhz=localStorage.getItem('fx.fhz')||'mid'}catch(e){}
 try{range=+localStorage.getItem('fx.range')||365}catch(e){}
 const RANGES=[[91,'3개월'],[182,'6개월'],[365,'1년'],[730,'2년']];
 
+// 추세 차트: 지난 환율·30일 평균·목표선 + 오른쪽 '앞으로' 칸(기간 끝 범위 부채꼴 · 확률 사다리) + 지난 신호 띠 · 내 송금(◆) · 송금 예정일
+// 화면 폭 그대로 그려 휴대폰에서도 글자가 줄지 않게 한다. 가려진 탭에서는 폭이 0이라, 탭을 열 때·폭이 바뀔 때 그린다
+const LDH={short:'1개월',mid:'3개월',long:'6개월'};   // 전망 기간 → 확률 표의 가장 가까운 기간
+const loadJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
+const pcR=(v)=>v<1?'<1%':v>99?'>99%':`${Math.round(v)}%`;
+const tri=(cx,cy,up)=>up?`M${cx-4},${cy+3.5}L${cx+4},${cy+3.5}L${cx},${cy-3.5}Z`:`M${cx-4},${cy-3.5}L${cx+4},${cy-3.5}L${cx},${cy+3.5}Z`;
+const dia=(cx,cy)=>`M${cx},${cy-5.5}L${cx+5.5},${cy}L${cx},${cy+5.5}L${cx-5.5},${cy}Z`;
+const won=(v)=>`${Math.round(v).toLocaleString('ko-KR')}원`;
+let chartW=0;
 function chart(){
+  const box=$('#chart'), W=Math.round(box.clientWidth||0); if(!W||!D)return; chartW=W;
   const s=D.series, end=s.d[s.d.length-1], from=new Date(new Date(end).getTime()-range*864e5).toISOString().slice(0,10);
   const idx=s.d.map((d,i)=>[d,i]).filter(([d])=>d>=from).map(([,i])=>i);
-  const ds=idx.map((i)=>s.d[i]), vs=idx.map((i)=>s.KRW[i]);
+  const ds=idx.map((i)=>s.d[i]), vs=idx.map((i)=>s.KRW[i]), li=vs.length-1;
   const ma=vs.map((_,j)=>{const a=idx[j],w=s.KRW.slice(Math.max(0,a-20),a+1);return w.reduce((x,y)=>x+y,0)/w.length});
+  const at=(d)=>{let a=0,b=li,r=-1;while(a<=b){const m=(a+b)>>1;if(ds[m]<=d){r=m;a=m+1}else b=m-1}return r};
   const T=D.targets||{}, extra=[T.nzd_krw_at_or_above,T.nzd_krw_at_or_below].filter((x)=>x!=null);
-  const fb=D.forecast&&D.forecast.horizons&&D.forecast.horizons[fhz]?D.forecast.horizons[fhz].band:null;
+  const hz=D.forecast&&D.forecast.horizons&&D.forecast.horizons[fhz], fb=hz?hz.band:null;
   if(fb)extra.push(fb.lo90,fb.hi90);
-  let lo=Math.min(...vs,...extra), hi=Math.max(...vs,...extra); const pad=(hi-lo)*.08||1; lo-=pad; hi+=pad;
-  const W=640,H=240,L=46,Tp=10,B=24,CW=fb?64:0,R=10+CW;
-  const x=(i)=>L+(i/(ds.length-1||1))*(W-L-R), y=(v)=>Tp+(1-(v-lo)/(hi-lo))*(H-Tp-B);
+  // 확률 사다리: 지금보다 ±2·4·6·8% 환율에 기간 안에 한 번이라도 닿을 확률 (1% 미만은 생략)
+  const X=D.downside, P=X&&X.pairs&&X.pairs.NZD, lh=LDH[fhz]||'3개월';
+  const lr=P&&P.scenarios&&P.scenarios[0]?P.scenarios[0].rows.find((r)=>r.h===lh):null;
+  const rungs=lr?X.levels.flatMap((lv,i)=>[{lv:-lv,v:P.targets[i],p:lr.touch[i],e:lr.end[i]},{lv,v:P.targets_up[i],p:lr.up_touch[i],e:lr.up_end[i]}]).filter((r)=>r.v>0&&r.p>=1):[];
+  rungs.forEach((r)=>extra.push(r.v));
+  const vmin=Math.min(...vs), vmax=Math.max(...vs);
+  // 내 송금 기록(이 기기·코드로 동기화한 기록): 보이는 기간 안, 시장에서 너무 먼 값(입력 실수)은 뺀다
+  const recs=loadJ('fx.remits',[]).filter((r)=>r&&r.d>=ds[0]&&r.d<=end&&r.r>=vmin*.85&&r.r<=vmax*1.15);
+  recs.forEach((r)=>extra.push(r.r));
+  const sig=((D.forecast&&D.forecast.log)||[]).filter((e)=>e.hz===fhz&&e.date>=ds[0]&&e.date<=end&&at(e.date)>=0);
+  const hzCal=hz?Math.round(hz.days*7/5):0;   // 영업일 → 달력일
+  const PS=window.FXPlanSched, plan=PS&&PS.sched&&hzCal?PS.sched.map((p)=>({...p,k:Math.round((Date.parse(p.d)-Date.parse(end))/864e5)})).filter((p)=>p.k>0):[];
+  const planIn=plan.filter((p)=>p.k<=hzCal), planOut=plan.length-planIn.length;
+  let lo=Math.min(vmin,...extra), hi=Math.max(vmax,...extra); const pad=(hi-lo)*.06||1; lo-=pad; hi+=pad;
+  const narrow=W<520, H=narrow?236:256, L=narrow?34:44, Tp=18, RUG=sig.length?16:0, B=24+RUG;
+  const FW=(fb||rungs.length)?Math.round(Math.min(160,Math.max(92,W*.24))):0, R=8+FW, PW=W-L-R;
+  const x=(i)=>L+(i/(li||1))*PW, y=(v)=>Tp+(1-(v-lo)/(hi-lo))*(H-Tp-B);
+  const x0=x(li), x1=W-8, fx=(k)=>x0+Math.min(1,k/(hzCal||1))*(x1-x0), yB=H-B;
   const path=(arr)=>arr.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
-  const ticks=[0,1,2,3].map((k)=>lo+(hi-lo)*k/3).map((v)=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v.toFixed(0)}</text>`).join('');
-  const months=[];let pm='';ds.forEach((d,i)=>{const m=d.slice(0,7);if(m!==pm&&(range<=182||+d.slice(5,7)%3===1)){months.push([i,d]);}pm=m});
-  const mt=months.filter((_,k)=>k%(range>400?2:1)===0).map(([i,d])=>`<text x="${x(i)}" y="${H-6}" font-size="11" fill="currentColor" opacity=".6" text-anchor="middle">${d.slice(2,4)}.${+d.slice(5,7)}</text>`).join('');
-  const tl=(v,c)=>v==null?'':`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="6 4" stroke-width="1.5"/>`;
-  const area=path(vs)+`L${x(vs.length-1)},${H-B}L${x(0)},${H-B}Z`;
-  const li=vs.length-1;
-  $('#chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="NZD/KRW ${esc(RANGES.find((r)=>r[0]===range)[1])} 추이, 최근 ${f2(vs[li])}원">
+  const ticks=[0,1,2,3].map((k)=>lo+(hi-lo)*k/3).map((v)=>`<line x1="${L}" x2="${x1}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="currentColor" opacity=".08"/><text x="${L-5}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v.toFixed(0)}</text>`).join('');
+  // 아래 줄 글자(월 · 예정일)는 서로 겹치지 않게 앞에서부터 자리를 잡는다
+  const placed=[], fits=(px,w)=>placed.every((q)=>Math.abs(q-px)>=w)&&(placed.push(px),true);
+  const months=[];let pm='';ds.forEach((d,i)=>{const m=d.slice(0,7);if(m!==pm&&(range<=182||+d.slice(5,7)%3===1))months.push([i,d]);pm=m});
+  const mt=months.filter(([i])=>x(i)>=L+12&&x(i)<=x0-10&&fits(x(i),36)).map(([i,d])=>`<text x="${x(i).toFixed(1)}" y="${H-6}" font-size="11" fill="currentColor" opacity=".6" text-anchor="middle">${d.slice(2,4)}.${+d.slice(5,7)}</text>`).join('');
+  const tl=(v,c)=>v==null?'':`<line x1="${L}" x2="${x0}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+  const area=path(vs)+`L${x(li).toFixed(1)},${yB}L${x(0).toFixed(1)},${yB}Z`;
+  // 앞으로 칸: 부채꼴(기간 끝 68%·90%) + 오른쪽 끝을 바닥선으로 왼쪽으로 자라는 확률 막대
+  let fut='';
+  if(FW){
+    fut+=`<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${Tp}" y2="${yB}" stroke="currentColor" opacity=".18" stroke-dasharray="3 3"/>`;
+    if(fb){const y0=y(vs[li]),cone=(a,c,o)=>`<path d="M${x0.toFixed(1)},${y0.toFixed(1)}L${x1},${y(a).toFixed(1)}L${x1},${y(c).toFixed(1)}Z" fill="var(--accent)" opacity="${o}"/>`;
+      fut+=cone(fb.hi90,fb.lo90,.1)+cone(fb.hi68,fb.lo68,.18);
+      if(!rungs.length)fut+=`<text x="${x1}" y="${(y(fb.hi90)-4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".7">${fb.hi90.toFixed(0)}</text><text x="${x1}" y="${(y(fb.lo90)+12).toFixed(1)}" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".7">${fb.lo90.toFixed(0)}</text>`}
+    if(rungs.length){const lw=Math.max(24,FW-36), ys=[];
+      fut+=`<line x1="${x1}" x2="${x1}" y1="${Tp}" y2="${yB}" stroke="currentColor" opacity=".25"/><text x="${x1}" y="${Tp-6}" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".7">${lh} 안 닿을 확률</text>`;
+      fut+=rungs.map((r)=>{const len=Math.max(3,r.p/100*lw), yy=y(r.v), xa=x1-len, h=6, rr=3;
+        return `<path d="M${x1},${(yy-h/2).toFixed(1)}H${(xa+rr).toFixed(1)}Q${xa.toFixed(1)},${(yy-h/2).toFixed(1)} ${xa.toFixed(1)},${yy.toFixed(1)}Q${xa.toFixed(1)},${(yy+h/2).toFixed(1)} ${(xa+rr).toFixed(1)},${(yy+h/2).toFixed(1)}H${x1}Z" fill="var(${r.lv>0?'--good':'--bad'})" opacity=".9"><title>${r.lv>0?'+':'−'}${Math.abs(r.lv)}% (${Math.round(r.v)}원): ${lh} 안에 한 번이라도 닿을 확률 ${pcR(r.p)} · ${lh} 끝에 그 ${r.lv>0?'위':'아래'}일 확률 ${pcR(r.e)}</title></path>`}).join('');
+      // 확률 글자: 큰 확률부터, 위아래 10px 안에 이미 글자가 있으면 생략(숫자는 누르면 다 나와요)
+      fut+=rungs.slice().sort((a,b)=>b.p-a.p).filter((r)=>{const yy=y(r.v);return ys.every((q)=>Math.abs(q-yy)>=10)&&(ys.push(yy),true)}).map((r)=>`<text x="${(x1-Math.max(3,r.p/100*lw)-3).toFixed(1)}" y="${(y(r.v)+3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".85">${pcR(r.p)}</text>`).join('')}
+    fut+=planIn.map((p)=>{const px=fx(p.k).toFixed(1), lab=`${+p.d.slice(5,7)}/${+p.d.slice(8,10)}`;
+      return `<line x1="${px}" x2="${px}" y1="${Tp}" y2="${yB}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="2 3" opacity=".6"><title>송금 예정 ${esc(p.d)}</title></line>${fits(+px,30)?`<text x="${px}" y="${H-6}" font-size="10.5" fill="currentColor" text-anchor="middle">${lab}</text>`:''}`}).join('');
+  }
+  // 지난 신호 띠(선택한 기간의 신호): ▲▼ = 방향, 채움 색 = 결과(초록 적중 · 빨강 빗나감 · 빈 칸 대기)
+  const yr=yB+RUG/2+1;
+  const rug=sig.map((e)=>{const c=e.ok===true?'var(--good)':e.ok===false?'var(--bad)':'none';
+    return `<path d="${tri(+x(at(e.date)).toFixed(1),+yr.toFixed(1),e.dir>0)}" fill="${c}" stroke="${e.ok==null?'var(--muted)':'var(--surface)'}" stroke-width="${e.ok==null?1.3:1}"><title>${esc(e.date)} ${e.dir>0?'▲ 상승':'▼ 하락'} 신호 · ${e.ok==null?'결과 대기':e.ok?'적중':'빗나감'}</title></path>`}).join('');
+  const recM=recs.map((r)=>{const i=at(r.d);if(i<0)return '';
+    return `<path d="${dia(+x(i).toFixed(1),+y(r.r).toFixed(1))}" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"><title>${esc(r.d)} ${r.dir==='nz2kr'?'🇳🇿→🇰🇷':'🇰🇷→🇳🇿'} ${r.dir==='nz2kr'?'NZ$'+Math.round(r.a).toLocaleString('en-NZ'):won(r.a)} · 내 환율 ${f2(r.r)} · 그날 시장 ${f2(vs[i])}</title></path>`}).join('');
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="NZD/KRW ${esc(RANGES.find((r)=>r[0]===range)[1])} 추이, 최근 ${f2(vs[li])}원${rungs.length?`. 오른쪽 막대는 ${lh} 안에 각 환율에 닿을 확률`:''}">
     ${ticks}${mt}<path d="${area}" fill="var(--accent)" opacity=".08"/>
     ${tl(T.nzd_krw_at_or_above,'var(--good)')}${tl(T.nzd_krw_at_or_below,'var(--bad)')}
+    ${fut}
     <path d="${path(ma)}" fill="none" stroke="var(--muted)" stroke-width="1.3" opacity=".8"/>
     <path d="${path(vs)}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>
-    ${fb?(()=>{const x0=x(li),x1=W-10,y0=y(vs[li]);const cone=(a,c,o)=>`<path d="M${x0},${y0}L${x1},${y(a)}L${x1},${y(c)}Z" fill="var(--accent)" opacity="${o}"/>`;return cone(fb.hi90,fb.lo90,.12)+cone(fb.hi68,fb.lo68,.2)+`<text x="${x1}" y="${y(fb.hi90)-4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".7">${fb.hi90.toFixed(0)}</text><text x="${x1}" y="${y(fb.lo90)+12}" text-anchor="end" font-size="10" fill="currentColor" opacity=".7">${fb.lo90.toFixed(0)}</text>`})():''}
-    <circle cx="${x(li)}" cy="${y(vs[li])}" r="4" fill="var(--accent)"/></svg>`;
+    ${rug}${recM}
+    <circle cx="${x0.toFixed(1)}" cy="${y(vs[li]).toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+    <g class="ch-hl" style="display:none"><line y1="${Tp}" y2="${yB}" stroke="currentColor" opacity=".35"/><circle r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/></g></svg><div class="ch-tip" hidden></div>`;
+  // 범례: 지금 그려진 것만
+  const sw=(st)=>`<i style="${st}"></i>`, ico=(p,f,k)=>`<svg viewBox="-6 -6 12 12" aria-hidden="true"><path d="${p}" fill="${f}" stroke="${k||'none'}" stroke-width="1.3"/></svg>`;
+  const leg=[`<span>${sw('background:var(--accent)')}NZD/KRW</span>`,`<span>${sw('background:var(--muted)')}30일 평균</span>`];
+  if(T.nzd_krw_at_or_above!=null)leg.push(`<span>${sw('background:var(--good)')}목표(이상)</span>`);
+  if(T.nzd_krw_at_or_below!=null)leg.push(`<span>${sw('background:var(--bad)')}목표(이하)</span>`);
+  if(fb)leg.push(`<span>${sw('background:var(--accent);opacity:.35;height:8px')}${esc(hz.name)} 뒤 범위(68%·90%)</span>`);
+  if(rungs.length)leg.push(`<span>${sw('background:var(--good);width:9px;height:6px')}${sw('background:var(--bad);width:9px;height:6px')}${lh} 안 닿을 확률(위·아래)</span>`);
+  if(sig.length)leg.push(`<span>${ico(tri(0,0,true),'var(--good)')}${ico(tri(0,0,false),'var(--bad)')}${ico(tri(0,0,true),'none','var(--muted)')}지난 신호(${esc(hz?hz.name:'')}) 적중·빗나감·대기</span>`);
+  if(recs.length)leg.push(`<span>${ico(dia(0,0),'var(--ink)')}내 송금(실제 환율)</span>`);
+  if(planIn.length)leg.push(`<span>${sw('background:var(--ink);width:2px;height:11px;opacity:.6')}송금 예정일</span>`);
+  $('#ch-leg').innerHTML=leg.join('');
+  $('#ch-cap').textContent=FW?`오른쪽 칸은 앞으로예요${fb?` — 부채꼴은 ${hz.name} 뒤 범위(68% ${Math.round(fb.lo68)}~${Math.round(fb.hi68)}원 · 90% ${Math.round(fb.lo90)}~${Math.round(fb.hi90)}원)`:''}${rungs.length?`${fb?', ':' — '}막대는 ${lh} 안에 그 환율에 한 번이라도 닿을 확률(지금 ±2·4·6·8% 중 1% 이상만)`:''}. 이 칸의 가로 폭은 기간 길이에 맞춰 줄였어요.${planOut?` 송금 예정일 ${planOut}건은 이 기간 밖이에요.`:''} 그래프를 누르거나 마우스를 올리면 숫자가 나와요.`:'그래프를 누르거나 마우스를 올리면 숫자가 나와요.';
+  // 눌러 보기(마우스·터치): 지난 구간은 그날 환율·신호·내 송금, 앞으로 칸은 범위·확률·예정일
+  const sv=box.firstElementChild, tip=box.querySelector('.ch-tip'), hl=sv.querySelector('.ch-hl'), hx=hl.firstElementChild, hd=hl.lastElementChild;
+  const hide=()=>{tip.hidden=true;hl.style.display='none'};
+  const show=(e)=>{
+    const rc=sv.getBoundingClientRect(); if(!rc.width)return;
+    const k=rc.width/W, px=(e.clientX-rc.left)/k; let html='', ax, ay;
+    if(px>=L-6&&px<=x0+3){
+      const i=Math.max(0,Math.min(li,Math.round((px-L)/PW*li))), d=ds[i];
+      ax=x(i); ay=y(vs[i]); hl.style.display=''; hx.setAttribute('x1',ax); hx.setAttribute('x2',ax); hd.setAttribute('cx',ax); hd.setAttribute('cy',ay);
+      const sg=sig.filter((g)=>at(g.date)===i), rm=recs.filter((r)=>at(r.d)===i);
+      html=`<div class="hint">${esc(d)}</div><div><b>${f2(vs[i])}원</b> <span class="hint">30일 평균 ${f2(ma[i])}</span></div>`
+        +sg.map((g)=>`<div>${g.dir>0?'▲ 상승':'▼ 하락'} 신호 · ${g.ok==null?'결과 대기':g.ok?'<span class="up">적중</span>':'<span class="down">빗나감</span>'}</div>`).join('')
+        +rm.map((r)=>`<div>◆ ${r.dir==='nz2kr'?'🇳🇿→🇰🇷':'🇰🇷→🇳🇿'} ${r.dir==='nz2kr'?'NZ$'+Math.round(r.a).toLocaleString('en-NZ'):won(r.a)} · 내 환율 <b>${f2(r.r)}</b></div>`).join('');
+    } else if(FW&&px>x0+3&&px<=W){
+      hl.style.display='none'; ax=Math.min(px,x1); ay=Tp+30;
+      html=`<div class="hint">앞으로 ${esc(hz?hz.name:lh)}</div>${fb?`<div>68% <b>${Math.round(fb.lo68)}~${Math.round(fb.hi68)}</b> · 90% <b>${Math.round(fb.lo90)}~${Math.round(fb.hi90)}</b>원</div>`:''}`
+        +(rungs.length?`<div class="hint" style="margin-top:4px">${lh} 안에 한 번이라도 닿을 확률</div>${rungs.slice().sort((a,b)=>b.lv-a.lv).map((r)=>`<div>${r.lv>0?'<span class="up">+':'<span class="down">−'}${Math.abs(r.lv)}%</span> ${Math.round(r.v)}원 <b>${pcR(r.p)}</b></div>`).join('')}`:'')
+        +(planIn.length?`<div class="hint" style="margin-top:4px">송금 예정 ${planIn.map((p)=>`${+p.d.slice(5,7)}/${+p.d.slice(8,10)}`).join(' · ')}</div>`:'');
+    } else {hide();return}
+    tip.innerHTML=html; tip.hidden=false;
+    const tw=tip.offsetWidth, th=tip.offsetHeight; let lx=ax*k+14; if(lx+tw>rc.width)lx=ax*k-tw-14;
+    tip.style.left=`${Math.max(0,lx)}px`; tip.style.top=`${Math.max(0,Math.min(ay*k-th/2,rc.height-th))}px`;
+  };
+  sv.addEventListener('pointermove',show); sv.addEventListener('pointerdown',show);
+  sv.addEventListener('pointerleave',(e)=>{if(e.pointerType==='mouse')hide()});
 }
+document.addEventListener('pointerdown',(e)=>{const b=$('#chart');if(b&&!b.contains(e.target)){const t=b.querySelector('.ch-tip'),h=b.querySelector('.ch-hl');if(t)t.hidden=true;if(h)h.style.display='none'}});
+if(window.ResizeObserver)new ResizeObserver(()=>{const w=Math.round($('#chart').clientWidth||0);if(D&&w&&w!==chartW)chart()}).observe($('#chart'));
+['fx:plan','fx:remits','fx:sync'].forEach((ev)=>addEventListener(ev,()=>{if(D&&view==='outlook')chart()}));
 const FNAME={momentum:'추세',position:'범위 안 위치',rates:'금리 차(뉴질랜드−한국)',usd:'달러 강약',risk:'위험 선호(주식)',dairy:'유제품 가격',korea:'한국 증시·수출',policy:'정책금리 경로(RBNZ·한은 일정)',fed:'연준 금리 경로'};
 function forecast(){
   const F=D.forecast, box=$('#fc-panel');
@@ -477,10 +617,28 @@ function decomp(){
   const dc=D.forecast&&D.forecast.decomp, box=$('#dc-panel');
   if(!dc){box.hidden=true;return}
   box.hidden=false;
-  $('#decomp').innerHTML=`<table><thead><tr><th>기간</th><th class="r">NZD/KRW</th><th class="r">뉴질랜드달러 쪽<br><small>NZD/USD</small></th><th class="r">원화 쪽<br><small>USD/KRW</small></th></tr></thead><tbody>${Object.entries(dc).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r num">${pc(v.nzdkrw)}</td><td class="r num">${pc(v.nzdusd)}</td><td class="r num">${pc(v.usdkrw)}</td></tr>`).join('')}</tbody></table>`;
+  // 좌우 막대: 가운데 0 기준, 왼쪽 = NZD/KRW 내림 · 오른쪽 = 오름. 두 몫(뉴질랜드달러 쪽·원화 쪽)을 같은 방향끼리 이어 붙이고, 검은 눈금 = 합친 결과
+  // 모든 기간이 같은 축이라 기간끼리 크기도 비교된다(1년은 길어서 크게 나와요)
+  const E=Object.entries(dc).filter(([,v])=>v&&[v.nzdkrw,v.nzdusd,v.usdkrw].every((t)=>typeof t==='number'&&isFinite(t)));
+  const side=(v,sg)=>[v.nzdusd,v.usdkrw].filter((t)=>t*sg>0).reduce((a,t)=>a+Math.abs(t),0);
+  const M=Math.max(.5,...E.map(([,v])=>Math.max(side(v,-1),side(v,1),Math.abs(v.nzdkrw))))*1.06;
+  const P=(t)=>50+t/M*50, sg=(t)=>`${t>0?'+':t<0?'−':''}${Math.abs(t).toFixed(2)}%`;
+  const bars=E.map(([k,v])=>{
+    let neg=0,pos=0; const parts=[['n',v.nzdusd],['k',v.usdkrw]].map(([c,t])=>{if(t<0){const a=neg;neg+=t;return {c,a,b:neg,inner:a!==0}}const a=pos;pos+=t;return {c,a,b:pos,inner:a!==0}});
+    const seg=parts.filter((p)=>p.b!==p.a).map((p)=>{const l=P(Math.min(p.a,p.b)),w=Math.abs(p.b-p.a)/M*50,left=p.b<0;
+      const r=left?'border-radius:4px 0 0 4px':'border-radius:0 4px 4px 0', gap=p.inner?(left?'border-right:2px solid var(--surface);':'border-left:2px solid var(--surface);'):'';
+      return `<i class="${p.c}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;${gap}${(left?neg:pos)===p.b?r:''}"></i>`}).join('');
+    const tot=Math.abs(v.nzdusd)+Math.abs(v.usdkrw), shN=tot?Math.round(Math.abs(v.nzdusd)/tot*100):50;
+    return `<div class="dcr" role="img" aria-label="${esc(k)}: NZD/KRW ${sg(v.nzdkrw)} = 뉴질랜드달러 쪽 ${sg(v.nzdusd)}, 원화 쪽 ${sg(v.usdkrw)}">
+      <span class="k">${esc(k)}<b class="${v.nzdkrw>=0?'up':'down'}">${sg(v.nzdkrw)}</b></span>
+      <div class="dct">${seg}<em style="left:${P(v.nzdkrw).toFixed(2)}%"></em></div>
+      <span class="sub"><span class="sw" style="background:var(--c-nzd)"></span>뉴질랜드달러 쪽 ${sg(v.nzdusd)} · <span class="sw" style="background:var(--c-krw)"></span>원화 쪽 ${sg(v.usdkrw)} <span class="hint">(움직임의 ${shN}% : ${100-shN}%)</span></span></div>`}).join('');
+  $('#decomp').innerHTML=`<div class="hb"><div class="hb-ax" aria-hidden="true"><span>← NZD/KRW 내림</span><span>0</span><span>오름 →</span></div>${bars}
+    <div class="legend"><span><span class="sw" style="background:var(--c-nzd)"></span>뉴질랜드달러 쪽(NZD/USD)</span><span><span class="sw" style="background:var(--c-krw)"></span>원화 쪽(USD/KRW)</span><span><i style="background:var(--ink);width:2px;height:12px"></i>합친 결과</span></div></div>
+    <details class="vt"><summary>표로 보기</summary><div class="tbl"><table><thead><tr><th>기간</th><th class="r">NZD/KRW</th><th class="r">뉴질랜드달러 쪽<br><small>NZD/USD</small></th><th class="r">원화 쪽<br><small>USD/KRW</small></th></tr></thead><tbody>${Object.entries(dc).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r num">${pc(v.nzdkrw)}</td><td class="r num">${pc(v.nzdusd)}</td><td class="r num">${pc(v.usdkrw)}</td></tr>`).join('')}</tbody></table></div></details>`;
   const m=dc['1개월']||Object.values(dc)[0];
   const who=Math.abs(m.nzdusd)>Math.abs(m.usdkrw)*1.5?'뉴질랜드달러가 달러 대비 움직인 영향이 더 컸어요':Math.abs(m.usdkrw)>Math.abs(m.nzdusd)*1.5?'원화가 달러 대비 움직인 영향이 더 컸어요':'두 쪽 영향이 비슷했어요';
-  $('#dc-text').textContent=`최근 1개월은 ${who}. USD/KRW 가 오르면(원화 약세) NZD/KRW 도 오르고, NZD/USD 가 내리면(뉴질랜드달러 약세) NZD/KRW 는 내려요.${D.forecast.usdkrw?` 지금 USD/KRW 는 약 ${D.forecast.usdkrw.toLocaleString('ko-KR')}원.`:''}`;
+  $('#dc-text').textContent=`최근 1개월은 ${who}. USD/KRW 가 오르면(원화 약세) NZD/KRW 도 오르고, NZD/USD 가 내리면(뉴질랜드달러 약세) NZD/KRW 는 내려요.${D.forecast.usdkrw?` 지금 USD/KRW 는 약 ${D.forecast.usdkrw.toLocaleString('ko-KR')}원.`:''} 두 몫은 곱해지는 관계라, 두 막대를 이은 끝과 검은 눈금(합친 결과)이 조금 다를 수 있어요.`;
 }
 function fcChanges(){
   const hs=(D.forecast.hist||[]), cur=hs[hs.length-1], box=$('#fc-chg');
@@ -500,8 +658,19 @@ function split(){
   $('#sp-n').innerHTML=[2,4,8].map((n)=>`<button type="button" data-spn="${n}" aria-pressed="${n===spn}">${n}번</button>`).join('');
   const avgSd=(n)=>{let v=0;for(let i=0;i<n;i++)for(let j=0;j<n;j++)v+=Math.min(i,j)*h.days/n;return sd*Math.sqrt(v)/n};
   const row=(l,s,note)=>`<tr><td>${l}</td><td class="r num">${s?`${f2(last*Math.exp(-s))} ~ ${f2(last*Math.exp(s))}`:f2(last)}</td><td class="r num">${s?'±'+(100*(Math.exp(s)-1)).toFixed(1)+'%':'확정'}</td><td>${note}</td></tr>`;
-  $('#split').innerHTML=`<table><thead><tr><th>${esc(h.name)} 동안</th><th class="r">평균 환율 범위(68%)</th><th class="r">폭</th><th></th></tr></thead><tbody>${row('오늘 한 번에',0,'지금 환율로 확정')}${row(`${spn}번 나눠서`,avgSd(spn),'첫 회는 오늘')}${row('기간 끝에 한 번에',sd*Math.sqrt(h.days),'가장 넓은 범위')}</tbody></table>`;
+  // 범위 띠: 같은 환율 축 위에 한 번에(점) · 2·4·8번 나눠서 · 기간 끝에 한 번에 — 진한 띠 68%, 옅은 띠 90%, 고른 횟수는 굵게
+  const Z=1.645, sEnd=sd*Math.sqrt(h.days);
+  const R=[{l:'오늘 한 번에',s:0,on:false},...[2,4,8].map((n)=>({l:`${n}번 나눠서`,s:avgSd(n),on:n===spn,n})),{l:'기간 끝에 한 번에',s:sEnd,on:false}];
+  const a0=last*Math.exp(-Z*sEnd)*.997, a1=last*Math.exp(Z*sEnd)*1.003, X=(v)=>((v-a0)/(a1-a0)*100).toFixed(2);
+  const band=(s,z,c)=>{const lo=last*Math.exp(-z*s),hi=last*Math.exp(z*s);return `<i${c?` class="${c}"`:''} style="left:${X(lo)}%;width:${(+X(hi)-+X(lo)).toFixed(2)}%"></i>`};
+  const rows=R.map((r)=>`<div class="spr${r.on?' on':''}"${r.n?` data-spn="${r.n}" role="button" tabindex="0" style="cursor:pointer"`:''} aria-label="${esc(r.l)}: ${r.s?`68% ${f2(last*Math.exp(-r.s))}~${f2(last*Math.exp(r.s))}원, 90% ${f2(last*Math.exp(-Z*r.s))}~${f2(last*Math.exp(Z*r.s))}원`:`${f2(last)}원 확정`}">
+      <span>${esc(r.l)}</span><div class="spt">${r.s?band(r.s,Z,'')+band(r.s,1,'c'):''}${r.s?`<em style="left:${X(last)}%"></em>`:`<b style="left:${X(last)}%"></b>`}</div><span class="w">${r.s?'±'+(100*(Math.exp(r.s)-1)).toFixed(1)+'%':'확정'}</span></div>`).join('');
+  $('#split').innerHTML=`<div class="spv">${rows}
+    <div class="spr" aria-hidden="true"><span></span><div class="sp-ax"><span style="left:0">${Math.round(a0)}</span><span style="left:${X(last)}%">지금 ${Math.round(last)}</span><span style="left:100%">${Math.round(a1)}</span></div><span></span></div>
+    <div class="hb-ax"><span>← 낮을수록 뉴질랜드로 보낼 때 유리</span><span>한국으로 보낼 때 유리 →</span></div></div>
+    <details class="vt"><summary>숫자로 보기</summary><div class="tbl"><table><thead><tr><th>${esc(h.name)} 동안</th><th class="r">평균 환율 범위(68%)</th><th class="r">폭</th><th></th></tr></thead><tbody>${row('오늘 한 번에',0,'지금 환율로 확정')}${row(`${spn}번 나눠서`,avgSd(spn),'첫 회는 오늘')}${row('기간 끝에 한 번에',sEnd,'가장 넓은 범위')}</tbody></table></div></details>`;
 }
+document.addEventListener('keydown',(e)=>{const r=e.target.closest&&e.target.closest('.spr[data-spn]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}});
 function siglog(){
   const F=D.forecast, box=$('#lg-panel');
   if(!F||!F.log){box.hidden=true;return}
@@ -527,12 +696,31 @@ function calc(){
   $('#c-amt-ko').textContent=dir==='kr2nz'?NumFmt.ko(amt):'';
   if(dir==='nz2kr'){const v=base*r*(1-mar);$('#c-out').textContent=`${Math.round(v).toLocaleString('ko-KR')}원`;$('#c-note').textContent=`적용 환율 ${f2(r*(1-mar))}원 (기준 ${f2(r)}원)`}
   else{const v=base/(r*(1+mar));$('#c-out').textContent=`NZ$${v.toLocaleString('en-NZ',{maximumFractionDigits:2})}`;$('#c-note').textContent=`적용 환율 ${f2(r*(1+mar))}원/NZ$ (기준 ${f2(r)}원)`}
-  // 업체 견적(NZ$ 기준 금액으로 수집)을 이 금액에 맞춰 환산: 받는 금액 ≈ (금액 − 업체 고정 수수료) × 업체 적용 환율
-  const q=D.quotes, pv=$('#c-prov');
-  if(dir==='nz2kr'&&q&&q.providers&&q.providers.length&&amt>0){
-    const rows=q.providers.filter((p)=>p.rate).map((p)=>({n:p.name,v:Math.max(0,amt-(p.fee||0))*p.rate})).sort((a,b)=>b.v-a.v);
-    pv.innerHTML=`이 금액을 업체로 보내면 (수집한 견적 비율로 환산): ${rows.map((x,i)=>`${i?'':'<b>'}${esc(x.n)} ${Math.round(x.v).toLocaleString('ko-KR')}원${i?'':'</b>'}`).join(' · ')}${rows.length>1?` · 차이 ${Math.round(rows[0].v-rows[rows.length-1].v).toLocaleString('ko-KR')}원`:''}`;
-  } else pv.textContent='';
+  quotes();
+}
+// 업체 견적 비교(점 그래프): 수집한 견적(NZ$ 기준 금액)을 계산기 금액에 맞춰 환산해 받는 원화 순으로 — 받는 금액 ≈ (금액 − 업체 고정 수수료) × 업체 적용 환율
+// 가로축은 최저~최고 사이만 보여 차이를 크게 보이게 한다(0부터가 아님). 계산기에 수수료·마진을 넣으면 '내가 넣은 조건'도 같은 축에 빈 점으로
+function quotes(){
+  const q=D.quotes, box=$('#quotes'), pv=$('#c-prov');
+  if(!(q&&q.providers&&q.providers.length)){$('#q-sub').textContent='';box.innerHTML='<p class="hint">업체 견적을 받지 못했습니다. 위 계산기에 쓰는 업체의 수수료와 마진을 넣어 비교하세요.</p>';pv.textContent='';return}
+  const dir=$('#c-dir').value, a=NumFmt.parse($('#c-amt').value), amt=dir==='nz2kr'&&a>0?a:q.amount;
+  const fee=NumFmt.parse($('#c-fee').value), mar=(+$('#c-mar').value||0)/100, r0=nowRate();
+  const rows=q.providers.filter((p)=>p.rate).map((p)=>({n:p.name,fee:p.fee,rate:p.rate,v:Math.max(0,amt-(p.fee||0))*p.rate}));
+  if(dir==='nz2kr'&&(fee>0||mar>0))rows.push({n:'내가 넣은 조건',mine:true,fee,rate:r0*(1-mar),v:Math.max(0,amt-fee)*r0*(1-mar)});
+  rows.sort((x,y)=>y.v-x.v);
+  const fd=new Date(q.fetched).toLocaleDateString('ko-KR');
+  $('#q-sub').textContent=`NZ$${amt.toLocaleString('en-NZ')} 보낼 때${amt!==q.amount?` (NZ$${q.amount.toLocaleString('en-NZ')} 견적 비율로 환산)`:''} · ${fd} 수집`;
+  const table=`<details class="vt"><summary>원본 견적 표 (NZ$${q.amount.toLocaleString('en-NZ')} 기준)</summary><div class="tbl"><table><thead><tr><th>업체</th><th class="r">받는 금액</th><th class="r">수수료</th><th class="r">적용 환율</th></tr></thead><tbody>${q.providers.map((p)=>`<tr><td>${esc(p.name)}</td><td class="r num">${p.received.toLocaleString('ko-KR')}원</td><td class="r num">${p.fee==null?'—':'NZ$'+p.fee}</td><td class="r num">${p.rate??'—'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  if(!rows.length){box.innerHTML=table+`<p class="hint">${esc(q.source)}</p>`;pv.textContent='';return}
+  const best=rows[0].v, low=rows[rows.length-1].v, span=best-low||Math.max(1,best*.01), x0=low-span*.12, x1=best+span*.12, X=(v)=>((v-x0)/(x1-x0)*100).toFixed(2);
+  const vz=rows.map((r,i)=>{const gap=best-r.v, top=i===0&&!r.mine;
+    return `<div class="qr" role="img" aria-label="${esc(r.n)} ${won(r.v)}${gap>0.5?`, 1위보다 ${won(gap)} 적음`:', 가장 많음'}">
+      <span class="nm"><b>${esc(r.n)}</b><span>${won(r.v)}</span></span>
+      <div class="qt">${gap>0.5?`<i class="gap" style="left:${X(r.v)}%;width:${(+X(best)-+X(r.v)).toFixed(2)}%"></i>`:''}<i class="dot${top?' best':''}${r.mine?' mine':''}" style="left:${X(r.v)}%"></i></div>
+      <span class="gp">${gap>0.5?`<b class="down">−${won(gap)}</b><br><span class="hint">${(gap/best*100).toFixed(1)}% 적게</span>`:'<b class="up">가장 많이</b>'}</span>
+      <span class="sub">${r.fee!=null?`수수료 NZ$${(+r.fee).toLocaleString('en-NZ')} · `:''}적용 환율 ${f2(r.rate)}원${r.mine?` (기준 ${f2(r0)}원에서 마진 ${(mar*100).toFixed(1)}%)`:''}</span></div>`}).join('');
+  box.innerHTML=`<div class="qv">${vz}<div class="hb-ax" aria-hidden="true"><span>← 덜 받음</span><span>가로축: 받는 원화(최저~최고 사이만)</span><span>더 받음 →</span></div></div>${table}<p class="hint" style="margin-top:6px">${esc(q.source)}${dir!=='nz2kr'?' · 견적은 NZD→KRW 방향만 수집돼요':''}</p>`;
+  pv.innerHTML=dir==='nz2kr'&&a>0&&rows.length>1?`이 금액이면 <b>${esc(rows[0].n)}</b>가 가장 많이 줘요 (${won(rows[0].v)}) · 업체별 차이는 아래 '업체별 견적' 그래프`:'';
 }
 // 내 목표 환율(이 기기): { up: 원, dn: 원 } — My Hub(같은 주소)도 읽는다
 function loadT(){try{return JSON.parse(localStorage.getItem('fx.targets')||'{}')||{}}catch(e){return {}}}
@@ -590,11 +778,6 @@ function render(){
   $('#range').innerHTML=RANGES.map(([d,l])=>`<button type="button" data-r="${d}" aria-pressed="${d===range}">${l}</button>`).join('');
   forecast(); downside(); today(); decomp(); split(); siglog(); chart(); calc(); targets();
   if(LIVE)showLive(); else fetchLive();
-  const q=D.quotes;
-  if(q&&q.providers&&q.providers.length){
-    $('#q-sub').textContent=`NZ$${q.amount} 보낼 때 · ${new Date(q.fetched).toLocaleDateString('ko-KR')} 수집`;
-    $('#quotes').innerHTML=`<table><thead><tr><th>업체</th><th class="r">받는 금액</th><th class="r">수수료</th><th class="r">적용 환율</th></tr></thead><tbody>${q.providers.map((p)=>`<tr><td>${esc(p.name)}</td><td class="r num">${p.received.toLocaleString('ko-KR')}원</td><td class="r num">${p.fee==null?'—':'NZ$'+p.fee}</td><td class="r num">${p.rate??'—'}</td></tr>`).join('')}</tbody></table><p class="hint" style="margin-top:6px">${esc(q.source)}</p>`;
-  } else { $('#q-sub').textContent=''; $('#quotes').innerHTML='<p class="hint">업체 견적을 받지 못했습니다. 위 계산기에 쓰는 업체의 수수료와 마진을 넣어 비교하세요.</p>'; }
   $('#others').innerHTML=`<table><thead><tr><th>NZD 1 =</th><th class="r">지금</th><th class="r">1주</th><th class="r">1개월</th><th class="r">1년</th><th class="r">1년 위치</th></tr></thead><tbody>${Object.entries(D.pairs).map(([s,p])=>`<tr><td>${s}</td><td class="r num">${s==='KRW'?f2(p.last):p.last.toFixed(4)}</td><td class="r">${pc(p.chg['1w'])}</td><td class="r">${pc(p.chg['1m'])}</td><td class="r">${pc(p.chg['1y'])}</td><td class="r num">${p.pct1y}%</td></tr>`).join('')}</tbody></table>`;
   const al=(D.alerts||[]).slice().reverse();
   $('#alerts').innerHTML=al.length?`<ul>${al.map((a)=>`<li><span class="num">${esc(a.date)}</span> ${esc(a.text)}</li>`).join('')}</ul>`:'<p class="hint">최근 60일 알림 없음</p>';
