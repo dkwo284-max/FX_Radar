@@ -166,6 +166,7 @@
       ${paceLine || planLine ? `<p class="lm-pace">${[paceLine, planLine].filter(Boolean).join('<br>')}</p>` : ''}
       ${st.n || st.usedDoc ? bars(st) : `<p class="hint">'기록' 탭의 '내 송금 성적표'에 한국 → 뉴질랜드 송금(KRW → NZD)을 넣으면 여기서 올해 쓴 금액과 남은 한도를 계산해요. 송금 영수증의 미화 금액을 넣으면 더 정확해요.</p>`}
       <p class="hint">${esc(R.period_note)} ${esc(R.notify_note)} 기록은 이 기기에만 저장돼요. 한도 80%·100%에 닿으면 같은 기기에서 연 My Hub '내 알림'에 떠요.</p>
+      ${(R.faq || []).length ? `<div class="lm-faq"><b>자주 묻는 질문</b>${R.faq.map((f) => `<details><summary>Q. ${esc(f.q)}</summary><p>${esc(f.a)} <span class="hint">(${esc(f.refs)})</span></p><ul>${(f.points || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}</div>` : ''}
       <div id="lm-watch"></div>
       <details class="lm-det"><summary>📜 규정 원문 확인 ${(R.verified || []).length}가지 · ⚠️ 확인 필요 ${R.unverified.length}가지 · 확인일 ${esc(R.checked)}</summary>
         <p class="hint">기준: ${esc(R.basis || '')}</p>
