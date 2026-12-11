@@ -29,4 +29,15 @@ for (const x of [...J.td, ...J.sv]) for (const i of x.src) assert.ok(J.sources[i
 for (const x of J.td) for (const [k] of B.TERMS) assert.ok(x[k] == null || (x[k] > 0 && x[k] < 15), `${x.bank} ${k}`);
 for (const x of J.sv) assert.ok(x.rate > 0 && x.rate < 15 && (x.base == null || x.base <= x.rate), x.id);
 for (const l of J.loc) assert.ok(['A', 'B'].includes(l[1]) && l[2] < -36 && l[2] > -38 && l[3] > 174 && l[3] < 176, JSON.stringify(l));
+// 공식 확인 표시
+assert.ok(B.isOff({ off: { terms: ['y1'] } }, 'y1') && !B.isOff({ off: { terms: ['y1'] } }, 'y2') && B.isOff({ off: {} }) && !B.isOff({}));
+const be2 = B.best([{ bank: 'A', y1: 4, off: { terms: ['y1'] } }, { bank: 'C', y1: 4 }], [], []);
+assert.strictEqual(be2.td12.off, false, '공동 1위 중 하나라도 비공식이면 공식 표시 안 함');
+for (const x of J.td.filter((r) => r.off)) {
+  assert.ok(J.sources[x.off.src] && /^\d{4}-\d{2}-\d{2}$/.test(x.off.asof), x.bank);
+  for (const k of x.off.terms) assert.ok(x[k] != null, `${x.bank} ${k} 공식인데 값 없음`);
+}
+for (const x of J.sv.filter((r) => r.off)) assert.ok(J.sources[x.off.src] && x.src.includes(x.off.src), x.id);
+const STS = ['ok', 'na', 'blocked'];
+for (const o of J.official || []) { assert.ok(STS.includes(o.st), o.bank); if (o.st === 'ok') assert.ok(J.td.some((r) => r.bank === o.bank && r.off), `${o.bank} ok 인데 off 없음`); }
 console.log('nzbanks ok');

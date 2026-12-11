@@ -9,26 +9,41 @@
    "m3": 2.9,
    "m6": 3.6,
    "m9": 3.65,
-   "y1": 4.0,
+   "y1": 4,
    "y2": 4.3,
    "y3": 4.4,
    "y5": 4.7,
    "min": 10000,
    "src": [
+    9,
     0
    ],
-   "asof": "2026-12-08"
+   "asof": "2026-12-08",
+   "off": {
+    "terms": [
+     "m3",
+     "m6",
+     "m9",
+     "y1",
+     "y2",
+     "y3",
+     "y5"
+    ],
+    "asof": "2026-12-12",
+    "src": 9,
+    "eff": "2026-10-16"
+   }
   },
   {
    "bank": "ASB",
    "group": "4대+키위",
-   "m3": 3.0,
+   "m3": 3,
    "m6": 3.6,
    "m9": 3.7,
-   "y1": 4.0,
+   "y1": 4,
    "y2": 4.3,
    "y3": 4.4,
-   "y5": 5.0,
+   "y5": 5,
    "min": 5000,
    "src": [
     0
@@ -47,9 +62,24 @@
    "y5": 4.85,
    "min": 2000,
    "src": [
+    10,
     0
    ],
-   "asof": "2026-12-08"
+   "asof": "2026-12-08",
+   "off": {
+    "terms": [
+     "m3",
+     "m6",
+     "m9",
+     "y1",
+     "y2",
+     "y3",
+     "y5"
+    ],
+    "asof": "2026-12-12",
+    "src": 10,
+    "eff": "2026-12-12"
+   }
   },
   {
    "bank": "Westpac",
@@ -57,7 +87,7 @@
    "m3": 2.85,
    "m6": 3.45,
    "m9": 3.7,
-   "y1": 4.0,
+   "y1": 4,
    "y2": 4.3,
    "y3": 4.4,
    "y5": 4.65,
@@ -118,34 +148,59 @@
   {
    "bank": "Heartland",
    "group": "중소형",
-   "m3": null,
+   "m3": 2.9,
    "m6": 3.55,
-   "m9": null,
+   "m9": 3.7,
+   "y1": 4.05,
+   "y2": 4.35,
+   "y3": 4.5,
+   "y5": 4.85,
+   "min": 1000,
+   "src": [
+    11,
+    1
+   ],
+   "asof": "2026-12",
+   "off": {
+    "terms": [
+     "m3",
+     "m6",
+     "m9",
+     "y1",
+     "y2",
+     "y3",
+     "y5"
+    ],
+    "asof": "2026-12-12",
+    "src": 11,
+    "eff": "2026-12-12"
+   }
+  },
+  {
+   "bank": "SBS Bank",
+   "group": "중소형",
+   "m3": null,
+   "m6": 3.6,
+   "m9": 3.7,
    "y1": 4.05,
    "y2": 4.35,
    "y3": null,
    "y5": null,
    "min": 1000,
    "src": [
+    12,
     1
    ],
-   "asof": "2026-12"
-  },
-  {
-   "bank": "SBS Bank",
-   "group": "중소형",
-   "m3": null,
-   "m6": 3.55,
-   "m9": null,
-   "y1": 4.5,
-   "y2": 4.35,
-   "y3": null,
-   "y5": null,
-   "min": 1000,
-   "src": [
-    1
-   ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "off": {
+    "terms": [
+     "m6",
+     "m9",
+     "y1"
+    ],
+    "asof": "2026-12-12",
+    "src": 12
+   }
   },
   {
    "bank": "TSB",
@@ -153,7 +208,7 @@
    "m3": null,
    "m6": 3.55,
    "m9": null,
-   "y1": 4.0,
+   "y1": 4,
    "y2": 4.25,
    "y3": null,
    "y5": null,
@@ -177,9 +232,15 @@
    "bank": true,
    "cond": "조건 없음",
    "src": [
+    13,
     5
    ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "off": {
+    "asof": "2026-12-12",
+    "src": 13,
+    "eff": "2026-10-01"
+   }
   },
   {
    "id": "anz-serious",
@@ -187,15 +248,21 @@
    "product": "Serious Saver",
    "type": "보너스",
    "rate": 2.05,
-   "base": null,
+   "base": 0.05,
    "notice": null,
    "pie": false,
    "bank": true,
    "cond": "매달 조건(입금·출금 제한) 충족 시 최고 금리",
    "src": [
+    13,
     2
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "off": {
+    "asof": "2026-12-12",
+    "src": 13,
+    "eff": "2026-10-01"
+   }
   },
   {
    "id": "asb-plus",
@@ -225,10 +292,16 @@
    "bank": true,
    "cond": "조건 없음",
    "src": [
+    10,
     3,
     4
    ],
-   "asof": "2026-12-02"
+   "asof": "2026-12-02",
+   "off": {
+    "asof": "2026-12-12",
+    "src": 10,
+    "eff": "2026-10-01"
+   }
   },
   {
    "id": "westpac-bonus",
@@ -251,7 +324,7 @@
    "provider": "Westpac",
    "product": "Notice Saver 32일 (PIE)",
    "type": "노티스",
-   "rate": 3.0,
+   "rate": 3,
    "base": null,
    "notice": 32,
    "pie": true,
@@ -323,9 +396,15 @@
    "bank": true,
    "cond": "조건 없음 (앱 전용)",
    "src": [
+    11,
     2
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "off": {
+    "asof": "2026-12-12",
+    "src": 11,
+    "eff": "2026-12-12"
+   }
   },
   {
    "id": "heartland-notice32",
@@ -339,9 +418,15 @@
    "bank": true,
    "cond": "출금 32일 전 통지",
    "src": [
+    11,
     2
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "off": {
+    "asof": "2026-12-12",
+    "src": 11,
+    "eff": "2026-12-12"
+   }
   },
   {
    "id": "heartland-notice90",
@@ -355,10 +440,16 @@
    "bank": true,
    "cond": "출금 90일 전 통지",
    "src": [
+    11,
     2,
     4
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "off": {
+    "asof": "2026-12-12",
+    "src": 11,
+    "eff": "2026-12-12"
+   }
   },
   {
    "id": "rabo-premium",
@@ -366,7 +457,7 @@
    "product": "PremiumSaver",
    "type": "보너스",
    "rate": 2.95,
-   "base": 1.0,
+   "base": 1,
    "notice": null,
    "pie": false,
    "bank": true,
@@ -414,7 +505,7 @@
    "provider": "Revolut",
    "product": "Savings (Standard 요금제)",
    "type": "수시입출금",
-   "rate": 2.0,
+   "rate": 2,
    "base": null,
    "notice": null,
    "pie": false,
@@ -3415,13 +3506,87 @@
   {
    "t": "Depositor Compensation Scheme — 예금자보호 NZ$100,000",
    "u": "https://www.dcs.govt.nz/"
+  },
+  {
+   "t": "ANZ — Term deposit rates (공식)",
+   "u": "https://www.anz.co.nz/rates-fees-agreements/term-deposits/"
+  },
+  {
+   "t": "BNZ — Rates and fees for our products (공식)",
+   "u": "https://www.bnz.co.nz/support/rates-and-fees/essentials/rates-and-fees-for-our-products"
+  },
+  {
+   "t": "Heartland — Interest rates (공식)",
+   "u": "https://www.heartland.co.nz/savings-and-deposits/interest-rates"
+  },
+  {
+   "t": "SBS Bank — Term investments (공식)",
+   "u": "https://www.sbsbank.co.nz/investing/term-investments"
+  },
+  {
+   "t": "ANZ — Bank account rates (공식)",
+   "u": "https://www.anz.co.nz/rates-fees-agreements/personal-accounts/"
   }
  ],
  "notes": [
-  "금리는 비교 사이트에서 옮긴 값이라 은행 공식 금리와 다를 수 있어요. 예: SBS 1년 4.50%는 다른 사이트(약 4.05%)보다 높고, Kiwibank Online Call은 1.90%와 2.00%로 갈려요.",
+  "은행 공식 페이지에서 직접 읽은 금리에는 ‘공식’ 표시를 달았어요(ANZ·BNZ·Heartland·SBS). ASB·Westpac·TSB·Rabobank는 은행 사이트가 자동 접속을 막고, Kiwibank는 페이지에 ‘금리 확인 불가’로만 나오며, Co-operative Bank는 내용이 읽히지 않아 비교 사이트 값을 그대로 썼어요. 가입 전 은행 사이트에서 확인하세요.",
+  "SBS는 공식 페이지 기준 6개월 3.60%·9개월 3.70%·1년 4.05%(최소 $1,000, 상환형 지분 투자)로 고쳤어요. 비교 사이트의 1년 4.50%는 공식 값과 달랐어요. SBS 2년 금리는 공식 페이지에 없어 비교 사이트 값이에요.",
   "지점·ATM 수는 OpenStreetMap(자원봉사 지도)에 등록된 오클랜드 광역 위치라 상가·주유소 안 ATM이 많이 빠져 실제보다 적어요. 은행끼리 비교용으로 보세요. 은행 이름이 없는 ATM은 뺐어요.",
   "Rabobank 1곳은 농업 금융 사무소일 수 있어요. Rabobank·Heartland는 앱 위주라 현금은 다른 은행 ATM(수수료 가능)을 써야 해요.",
   "보너스 통장은 그달 조건(출금 제한·매달 입금·잔액 증가 등)을 못 지키면 기본 금리만 받아요. 노티스 통장은 32·90일 전에 출금을 알려야 해요.",
   "은행 예금은 예금자보호제도(DCS)로 1인·금융사당 NZ$100,000까지 보호돼요(2025년 7월부터). Squirrel·Wedge 같은 비은행 상품은 따로 확인하세요."
+ ],
+ "official_checked": "2026-12-12",
+ "official": [
+  {
+   "bank": "ANZ",
+   "st": "ok",
+   "why": "정기예금·통장 공식 페이지"
+  },
+  {
+   "bank": "BNZ",
+   "st": "ok",
+   "why": "정기예금·Rapid Save 공식 페이지"
+  },
+  {
+   "bank": "Heartland",
+   "st": "ok",
+   "why": "정기예금·통장 공식 페이지"
+  },
+  {
+   "bank": "SBS Bank",
+   "st": "ok",
+   "why": "정기예금 6·9개월·1년만 (2년은 공식 페이지에 없음)"
+  },
+  {
+   "bank": "Kiwibank",
+   "st": "na",
+   "why": "공식 페이지에 ‘금리 확인 불가’로 나옴"
+  },
+  {
+   "bank": "ASB",
+   "st": "blocked",
+   "why": "은행 사이트가 자동 접속 차단"
+  },
+  {
+   "bank": "Westpac",
+   "st": "blocked",
+   "why": "은행 사이트가 자동 접속 차단"
+  },
+  {
+   "bank": "TSB",
+   "st": "blocked",
+   "why": "은행 사이트가 자동 접속 차단"
+  },
+  {
+   "bank": "Rabobank",
+   "st": "blocked",
+   "why": "은행 사이트가 자동 접속 차단"
+  },
+  {
+   "bank": "Co-operative Bank",
+   "st": "na",
+   "why": "페이지 내용이 읽히지 않음"
+  }
  ]
 }
