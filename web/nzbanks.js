@@ -1,0 +1,288 @@
+// 🏦 은행 탭 — 뉴질랜드 은행 금리(정기예금·통장)와 오클랜드 지점·ATM 접근성. AI 없음.
+// 데이터는 data/nz-banks.json 하나(비교 사이트 금리 + OpenStreetMap 위치). 화면 문구의 숫자는 모두 이 파일에서 계산합니다.
+(function (root) {
+  'use strict';
+  const TERMS = [['m3', '3개월'], ['m6', '6개월'], ['m9', '9개월'], ['y1', '1년'], ['y2', '2년'], ['y3', '3년'], ['y5', '5년']];
+  const TYPES = [['수시입출금', '조건 없이 언제든 출금'], ['보너스', '매달 조건을 지켜야 최고 금리'], ['노티스', '출금 전 32·90일 통지'], ['비은행', '은행이 아닌 회사의 상품']];
+  const mx = (a) => { const b = a.filter((v) => v != null); return b.length ? Math.max(...b) : null; };
+
+  // ── 계산(테스트 가능) ──
+  /** 은행별 오클랜드 지점·ATM 수 ('기타' 제외), 많은 순 */
+  function access(loc) {
+    const m = new Map();
+    for (const [bank, kind] of loc) {
+      if (bank === '기타') continue;
+      const o = m.get(bank) || { bank, branches: 0, atms: 0, total: 0 };
+      if (kind === 'B') o.branches++; else o.atms++;
+      o.total++; m.set(bank, o);
+    }
+    return [...m.values()].sort((a, b) => b.total - a.total || b.branches - a.branches);
+  }
+  /** 은행마다 접근성 + 유형별 최고 금리 */
+  function score(td, sv, acc) {
+    const names = new Set([...td.map((r) => r.bank), ...sv.filter((r) => r.bank).map((r) => r.provider)]);
+    return [...names].map((bank) => {
+      const a = acc.find((r) => r.bank === bank) || { branches: 0, atms: 0, total: 0 };
+      const t = td.find((r) => r.bank === bank) || {};
+      const mine = sv.filter((r) => r.provider === bank && r.bank);
+      const by = (type) => mx(mine.filter((r) => r.type === type).map((r) => r.rate));
+      const call = by('수시입출금'), bonus = by('보너스'), notice = by('노티스');
+      return { bank, branches: a.branches, atms: a.atms, total: a.total, call, bonus, notice, savings: mx([call, bonus, notice]), y1: t.y1 ?? null, y5: t.y5 ?? null };
+    }).sort((x, y) => y.total - x.total);
+  }
+  /** 항목별 1위 (같으면 함께) */
+  function best(td, sv, acc) {
+    const top = (rows, get) => { const ok = rows.filter((r) => get(r) != null); if (!ok.length) return null; const m = Math.max(...ok.map(get)); return { value: m, who: ok.filter((r) => get(r) === m) }; };
+    const out = {};
+    for (const [k, col, label] of [['td6', 'm6', '6개월 정기예금'], ['td12', 'y1', '1년 정기예금'], ['td60', 'y5', '5년 정기예금']]) {
+      const t = top(td, (r) => r[col]); if (t) out[k] = { value: t.value, who: t.who.map((r) => r.bank).join(', '), what: label };
+    }
+    const banks = sv.filter((r) => r.bank);
+    for (const [k, type] of [['call', '수시입출금'], ['bonus', '보너스'], ['notice', '노티스']]) {
+      const t = top(banks.filter((r) => r.type === type), (r) => r.rate);
+      if (t) out[k] = { value: t.value, who: t.who.map((r) => r.provider).join(', '), what: t.who.map((r) => r.product).join(', ') };
+    }
+    for (const [k, col] of [['access', 'total'], ['branches', 'branches'], ['atms', 'atms']]) {
+      const t = top(acc, (r) => r[col]); if (t) out[k] = { value: t.value, who: t.who.map((r) => r.bank).join(', ') };
+    }
+    return out;
+  }
+  /** 1년 세후 이자: 정기예금 1년(최소 금액 이상) + 통장(금리 1년 고정 가정). PIE 는 세율 최대 28% */
+  function afterTax(td, sv, amt, taxPct) {
+    const tax = taxPct / 100, pir = Math.min(tax, 0.28), items = [];
+    td.forEach((r) => { if (r.y1 != null && !(r.min > amt)) items.push({ name: `${r.bank} 1년 정기예금`, bank: r.bank, kind: '정기예금', rate: r.y1, t: tax }); });
+    sv.forEach((r) => { if (r.rate != null) items.push({ name: `${r.provider} ${r.product}`, bank: r.provider, kind: r.type, pie: r.pie, bonus: r.type === '보너스', rate: r.rate, t: r.pie ? pir : tax }); });
+    items.forEach((d) => { d.net = (amt * d.rate / 100) * (1 - d.t); });
+    return items.sort((a, b) => b.net - a.net);
+  }
+  const api = { access, score, best, afterTax, TERMS };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
+  root.FXNzBanks = api;
+
+  // ── 화면 ──
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = (v) => (v == null ? '–' : `${Number(v).toFixed(2)}%`);
+  const nz0 = (v) => `NZ$${Math.round(v).toLocaleString('en-NZ')}`;
+  const srcA = (ids) => (ids || []).filter((i) => N.sources[i]).map((i) => `<a href="${esc(N.sources[i].u)}" target="_blank" rel="noopener">[${i + 1}]</a>`).join(' ');
+  let N = null, ACC = [], SC = [], BEST = {}, tradeKey = 'savings', curveBank = null, amt = 50000, tax = 33, drawn = false;
+  const fitW = (box, max) => Math.max(330, Math.min(max, (box.clientWidth || max) - 32));
+  const MET = { savings: '통장 최고(조건 포함)', call: '수시입출금', notice: '노티스', y1: '정기예금 1년', y5: '정기예금 5년' };
+
+  function hero() {
+    const B = BEST, t = (k) => B[k] || { value: null, who: '—', what: '' };
+    const age = Math.round((Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Pacific/Auckland' })) - Date.parse(N.checked)) / 864e5);
+    const tile = (k, label, v, sub, acc) => `<div class="nb-k${acc ? ' acc' : ''}"><span>${label}</span><b>${v}</b><small>${esc(sub)}</small></div>`;
+    const lowAcc = SC.filter((r) => r.total <= 3 && r.savings != null).sort((a, b) => b.savings - a.savings).slice(0, 2).map((r) => r.bank);
+    $('#nb-hero').innerHTML = `<div class="nb-top"><h2>🇳🇿 뉴질랜드 은행 금리 · 오클랜드 접근성</h2>
+        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#kb-panel">🇰🇷 한국 은행</a></nav></div>
+      <p class="nb-lead">가장 높은 금리는 <b>${esc(t('td60').who)} 5년 정기예금 ${pct(t('td60').value)}</b>, 바로 꺼낼 수 있는 은행 통장은 <b>${esc(t('call').who)} ${esc(t('call').what)} ${pct(t('call').value)}</b>예요.
+        오클랜드에서 지점·ATM이 가장 많은 은행은 <b>${esc(t('access').who)}(${t('access').value}곳)</b>${lowAcc.length ? `인데, 금리가 높은 ${esc(lowAcc.join('·'))}는 오클랜드 지점이 거의 없어요` : ''}.</p>
+      <div class="nb-kpis">
+        ${tile('call', '수시입출금 통장 (조건 없음)', pct(t('call').value), `${t('call').who} ${t('call').what}`)}
+        ${tile('bonus', '보너스 통장 (매달 조건)', pct(t('bonus').value), `${t('bonus').who} ${t('bonus').what}`)}
+        ${tile('notice', '노티스 통장 (출금 전 통지)', pct(t('notice').value), `${t('notice').who} ${t('notice').what}`)}
+        ${tile('td6', '정기예금 6개월', pct(t('td6').value), t('td6').who)}
+        ${tile('td12', '정기예금 1년', pct(t('td12').value), t('td12').who)}
+        ${tile('td60', '정기예금 5년', pct(t('td60').value), t('td60').who)}
+        ${tile('branches', '오클랜드 지점 최다', `${t('branches').value}곳`, t('branches').who, 1)}
+        ${tile('atms', '오클랜드 ATM 최다', `${t('atms').value}곳`, t('atms').who, 1)}
+      </div>
+      <p class="hint">금리: 연 이율·세전, 비교 사이트 기준 ${esc(N.checked)} 확인${age > 10 ? ` <b class="down">(⚠️ ${age}일 전)</b>` : ''} · 매주 자동 재확인 · 지점·ATM: OpenStreetMap ${esc(N.loc_asof)} (실제보다 적게 잡힘) · 가입 전 은행 사이트에서 다시 확인하세요</p>`;
+  }
+
+  // ── 금리 vs 접근성 산점도 ──
+  function trade() {
+    const box = $('#nb-trade'); if (!box) return;
+    const rows = SC.filter((r) => r[tradeKey] != null), miss = SC.filter((r) => r[tradeKey] == null).map((r) => r.bank);
+    const W = fitW(box, 640), H = W < 500 ? 260 : 300, L = 40, R = 14, T = 18, B = 34;
+    const xmax = Math.max(...rows.map((r) => r.total)) * 1.08 || 1, x = (v) => L + Math.sqrt(v / xmax) * (W - L - R);
+    const lo = Math.min(...rows.map((r) => r[tradeKey])), hi = Math.max(...rows.map((r) => r[tradeKey])), pad = Math.max(0.15, (hi - lo) * 0.15);
+    const y0 = Math.floor((lo - pad) * 2) / 2, y1 = Math.ceil((hi + pad) * 2) / 2, y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+    let g = '';
+    const step = y1 - y0 > 2 ? 1 : 0.5;
+    for (let v = y0; v <= y1 + 1e-9; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="ax">${v.toFixed(1)}%</text>`;
+    [0, 10, 25, 50, 100, 150].filter((v) => v <= xmax).forEach((v) => { g += `<text x="${x(v).toFixed(1)}" y="${H - B + 16}" text-anchor="middle" class="ax">${v}</text>`; });
+    g += `<text x="${W - R}" y="${H - 4}" text-anchor="end" class="ax">오클랜드 지점+ATM 수 →</text><text x="${W - R}" y="${T + 2}" text-anchor="end" class="ax">가깝고 금리도 높음 ↗</text>`;
+    const pts = rows.map((r) => ({ r, cx: x(r.total), cy: y(r[tradeKey]) })).sort((a, b) => a.cy - b.cy), placed = [];
+    // 이름표: 오른쪽 → 왼쪽 → 아래 → 위 순서로, 다른 이름표·점과 겹치지 않는 자리
+    const hitDot = (x0, y0, w) => pts.some((q) => q.cx > x0 - 8 && q.cx < x0 + w + 8 && Math.abs(q.cy - (y0 - 4)) < 11);
+    const hitLab = (x0, y0, w) => placed.some((q) => Math.abs(q.y - y0) < 14 && x0 < q.x + q.w && q.x < x0 + w);
+    pts.forEach((p) => {
+      const w = p.r.bank.length * 7 + 6;
+      const cand = [[p.cx + 10, p.cy + 4], [p.cx - 10 - w, p.cy + 4], [p.cx - w / 2, p.cy + 20], [p.cx - w / 2, p.cy - 12]].filter(([x0]) => x0 >= 2 && x0 + w <= W - 2);
+      let [lx, ly] = cand.find(([x0, y0]) => !hitLab(x0, y0, w) && !hitDot(x0, y0, w)) || cand.find(([x0, y0]) => !hitLab(x0, y0, w)) || cand[0] || [p.cx + 10, p.cy + 4];
+      for (let k = 0; k < 6 && hitLab(lx, ly, w); k++) ly += 14;
+      placed.push({ x: lx, y: ly, w }); p.lx = lx; p.ly = ly;
+    });
+    const top = rows.reduce((a, b) => (b[tradeKey] > a[tradeKey] ? b : a)), near = rows.reduce((a, b) => (b.total > a.total ? b : a));
+    const dots = pts.map((p) => `<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="7" fill="${p.r.total > 0 ? 'var(--accent)' : 'var(--muted)'}" stroke="var(--surface)" stroke-width="2"/><text x="${p.lx.toFixed(1)}" y="${p.ly.toFixed(1)}" class="lb">${esc(p.r.bank)}</text>`).join('');
+    box.innerHTML = `<div class="nb-hd"><div><h2>가까운 은행일수록 금리는 낮아요</h2><p class="hint">가로 = 오클랜드 지점+ATM 수, 세로 = 고른 상품의 그 은행 최고 금리. 오른쪽 위일수록 둘 다 좋아요.</p></div>
+        <div class="seg" role="group" aria-label="비교할 금리">${Object.entries(MET).map(([k, l]) => `<button type="button" data-nbt="${k}" aria-pressed="${k === tradeKey}">${l}</button>`).join('')}</div></div>
+      <p class="nb-say">${esc(MET[tradeKey])} 최고는 <b>${esc(top.bank)} ${pct(top[tradeKey])}</b>(지점·ATM ${top.total}곳), 가장 가까운 <b>${esc(near.bank)}</b>는 ${pct(near[tradeKey])}로 <b>${(top[tradeKey] - near[tradeKey]).toFixed(2)}%p</b> 낮아요.</p>
+      <div class="nb-fig"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="은행별 오클랜드 지점·ATM 수와 ${esc(MET[tradeKey])}의 관계">${g}<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--muted)" opacity=".5"/>${dots}<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg><div class="nb-tip" hidden></div></div>
+      <p class="hint">${miss.length ? `이 상품 자료가 없어 빠진 은행: ${esc(miss.join(', '))}` : '모든 은행이 표시됐어요.'}</p>`;
+    hover($('svg', box), $('.nb-tip', box), W, (sx, sy) => {
+      const p = pts.reduce((a, b) => ((b.cx - sx) ** 2 + (b.cy - sy) ** 2 < (a.cx - sx) ** 2 + (a.cy - sy) ** 2 ? b : a));
+      if ((p.cx - sx) ** 2 + (p.cy - sy) ** 2 > 900) return null;
+      return { x: p.cx, y: p.cy, html: `<b>${esc(p.r.bank)}</b><div><span>${esc(MET[tradeKey])}</span><span>${pct(p.r[tradeKey])}</span></div><div><span>오클랜드 지점</span><span>${p.r.branches}곳</span></div><div><span>ATM</span><span>${p.r.atms}곳</span></div>` };
+    });
+  }
+  /** 공통 툴팁: find(svgX, svgY) → {x,y,html} | null */
+  function hover(svg, tip, W, find) {
+    const H = svg.viewBox.baseVal.height;
+    const move = (ev) => {
+      const r = svg.getBoundingClientRect(), sx = ((ev.clientX - r.left) / r.width) * W, sy = ((ev.clientY - r.top) / r.height) * H;
+      const f = find(sx, sy); if (!f) { tip.hidden = true; return; }
+      tip.innerHTML = f.html; tip.hidden = false;
+      const px = (f.x / W) * r.width, py = (f.y / H) * r.height, tw = tip.offsetWidth;
+      tip.style.left = `${Math.max(0, Math.min(r.width - tw, px + 12))}px`; tip.style.top = `${Math.max(0, py - 70)}px`;
+    };
+    svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', () => { tip.hidden = true; });
+  }
+
+  // ── 은행별 위치 지도 (작은 지도 5개) ──
+  function maps() {
+    const box = $('#nb-maps'); if (!box) return;
+    const all = N.loc, q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(p * (s.length - 1))]; };
+    const lats = all.map((r) => r[2]), lons = all.map((r) => r[3]);
+    const la0 = q(lats, 0.03), la1 = q(lats, 0.97), lo0 = q(lons, 0.03), lo1 = q(lons, 0.97), k = Math.cos(((la0 + la1) / 2) * Math.PI / 180);
+    const W = 200, H = 210, P = 8, sx = (W - 2 * P) / ((lo1 - lo0) * k), sy = (H - 2 * P) / (la1 - la0), s = Math.min(sx, sy);
+    const ox = (W - (lo1 - lo0) * k * s) / 2, oy = (H - (la1 - la0) * s) / 2;
+    const pr = (la, lo) => [ox + (lo - lo0) * k * s, oy + (la1 - la) * s];
+    const top5 = ACC.slice(0, 5);
+    box.innerHTML = `<h2>오클랜드 어디에 지점·ATM이 있나</h2><p class="hint">은행별 위치(진한 색). 회색은 다른 은행 위치라 오클랜드 모양을 보여 줘요. 점을 누르면 동네 이름이 나와요.</p>
+      <div class="legend"><span><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="none" stroke="var(--accent)" stroke-width="2"/></svg>지점</span><span><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3" fill="var(--accent)"/></svg>ATM</span><span><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="2" fill="var(--muted)" opacity=".5"/></svg>다른 은행</span></div>
+      <div class="nb-maps">${top5.map((b) => `<div class="nb-map"><b>${esc(b.bank)}</b><small>지점 ${b.branches} · ATM ${b.atms}</small><div class="nb-fig" data-bank="${esc(b.bank)}"></div></div>`).join('')}</div>`;
+    box.querySelectorAll('.nb-fig').forEach((fig) => {
+      const bank = fig.dataset.bank, mine = [];
+      let bg = '', fg = '';
+      for (const r of all) {
+        const [x, y] = pr(r[2], r[3]); if (x < -5 || x > W + 5 || y < -5 || y > H + 5) continue;
+        if (r[0] !== bank) bg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5" fill="var(--muted)" opacity=".45"/>`;
+        else { mine.push({ r, x, y }); fg += r[1] === 'B' ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="none" stroke="var(--accent)" stroke-width="2"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="var(--accent)"/>`; }
+      }
+      fig.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(bank)} 오클랜드 지점·ATM 위치">${bg}${fg}<rect width="${W}" height="${H}" fill="transparent"/></svg><div class="nb-tip" hidden></div>`;
+      hover($('svg', fig), $('.nb-tip', fig), W, (px, py) => {
+        if (!mine.length) return null;
+        const d = mine.reduce((a, b) => ((b.x - px) ** 2 + (b.y - py) ** 2 < (a.x - px) ** 2 + (a.y - py) ** 2 ? b : a));
+        if ((d.x - px) ** 2 + (d.y - py) ** 2 > 400) return null;
+        return { x: d.x, y: d.y, html: `<b>${esc(bank)} ${d.r[1] === 'B' ? '지점' : 'ATM'}</b><div><span>${esc(d.r[4] || '주소 없음')}</span></div>` };
+      });
+    });
+  }
+
+  // ── 접근성 막대 + 통장 유형별 금리 ──
+  function bars() {
+    const box = $('#nb-bars'); if (!box) return;
+    const amax = Math.max(...ACC.map((r) => r.total)) || 1;
+    const acc = ACC.map((r) => `<div class="nb-row"><span class="n">${esc(r.bank)}</span><div class="nb-tr st">${r.branches ? `<i style="width:${(r.branches / amax * 100).toFixed(1)}%;background:var(--accent)" title="지점 ${r.branches}"></i>` : ''}${r.atms ? `<i style="width:${(r.atms / amax * 100).toFixed(1)}%;background:color-mix(in srgb,var(--accent) 38%,transparent)" title="ATM ${r.atms}"></i>` : ''}</div><span class="v">${r.branches} + ${r.atms}</span></div>`).join('');
+    const smax = Math.max(...N.sv.map((r) => r.rate));
+    const types = TYPES.map(([type, sub]) => {
+      const rows = N.sv.filter((r) => r.type === type).sort((a, b) => b.rate - a.rate); if (!rows.length) return '';
+      return `<div class="nb-grp"><h3>${type} <small>${sub}</small></h3>${rows.map((r) => `<div class="nb-row"><span class="n">${esc(r.provider)}<small>${esc(r.product.replace(/ \(PIE[^)]*\)/, ''))}${r.pie ? ' <em class="nb-tag">PIE</em>' : ''}</small></span>
+        <div class="nb-tr" title="${esc(r.cond)}"><i style="width:${(r.rate / smax * 100).toFixed(1)}%;background:${r.bank ? 'var(--accent)' : 'var(--muted)'}"></i>${r.base != null ? `<u style="left:calc(${(r.base / smax * 100).toFixed(1)}% - 1px)" title="기본 금리 ${pct(r.base)}"></u>` : ''}</div><span class="v">${pct(r.rate)}</span></div>`).join('')}</div>`;
+    }).join('');
+    box.innerHTML = `<div class="nb-two"><div><h2>은행별 오클랜드 지점·ATM 수</h2><p class="hint">진한 막대 = 지점, 옅은 막대 = 따로 있는 ATM</p><div class="nb-grp">${acc}</div></div>
+      <div><h2>통장 유형별 금리</h2><p class="hint">막대 = 받을 수 있는 최고 금리, 검은 눈금 = 조건을 못 지켰을 때 기본 금리, 회색 = 은행이 아닌 회사</p>${types}</div></div>`;
+  }
+
+  // ── 정기예금 기간별 곡선 (주요 은행, 하나 강조) ──
+  function curve() {
+    const box = $('#nb-curve'); if (!box) return;
+    const rows = N.td.filter((r) => TERMS.every(([k]) => r[k] != null));
+    if (!curveBank || !rows.some((r) => r.bank === curveBank)) curveBank = rows.reduce((a, b) => (b.y1 > a.y1 ? b : a)).bank;
+    const W = fitW(box, 640), H = W < 500 ? 250 : 280, L = 40, R = 92, T = 14, B = 28;
+    const all = rows.flatMap((r) => TERMS.map(([k]) => r[k])), y0 = Math.floor(Math.min(...all) * 2) / 2, y1 = Math.ceil(Math.max(...all) * 2) / 2;
+    const x = (i) => L + 12 + (i / (TERMS.length - 1)) * (W - L - R - 24), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+    let g = '';
+    for (let v = y0; v <= y1 + 1e-9; v += 0.5) g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="ax">${v.toFixed(1)}%</text>`;
+    TERMS.forEach(([, l], i) => { if (W < 500 && i % 2 && i !== TERMS.length - 1) return; g += `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="ax">${l}</text>`; });
+    const sorted = rows.slice().sort((a, b) => (a.bank === curveBank) - (b.bank === curveBank));
+    const lines = sorted.map((r) => {
+      const on = r.bank === curveBank, c = on ? 'var(--accent)' : 'var(--muted)', pts = TERMS.map(([k], i) => [x(i), y(r[k])]);
+      return `<path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L')}" fill="none" stroke="${c}" stroke-width="${on ? 2.5 : 1.5}" opacity="${on ? 1 : 0.55}"/>${on ? pts.map(([a, b]) => `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`).join('') : ''}`;
+    }).join('');
+    const ends = rows.map((r) => ({ bank: r.bank, v: r.y5, y: y(r.y5) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    const lab = ends.map((e) => `<text x="${(x(TERMS.length - 1) + 10).toFixed(1)}" y="${(e.y + 4).toFixed(1)}" class="lb${e.bank === curveBank ? ' on' : ''}">${esc(e.bank)} ${e.v.toFixed(2)}</text>`).join('');
+    const cb = rows.find((r) => r.bank === curveBank), gap = cb.y5 - cb.m3;
+    box.innerHTML = `<div class="nb-hd"><div><h2>정기예금은 오래 묶을수록 금리가 올라요</h2><p class="hint">주요 은행 기간별 금리(만기 일시 지급). 은행을 고르면 강조돼요. 그래프에 대면 기간별 금리가 나와요.</p></div>
+        <div class="seg" role="group" aria-label="강조할 은행">${rows.map((r) => `<button type="button" data-nbc="${esc(r.bank)}" aria-pressed="${r.bank === curveBank}">${esc(r.bank)}</button>`).join('')}</div></div>
+      <p class="nb-say"><b>${esc(curveBank)}</b>은 3개월 ${pct(cb.m3)} → 5년 ${pct(cb.y5)}로 <b>${gap.toFixed(2)}%p</b> 올라요. 1년 금리 ${pct(cb.y1)}, 최소 ${nz0(cb.min)}부터.</p>
+      <div class="nb-fig"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="주요 은행 정기예금 기간별 금리">${g}${lines}${lab}<line class="gd" y1="${T}" y2="${H - B}" stroke="var(--ink)" opacity=".3" style="display:none"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="nb-tip" hidden></div></div>`;
+    const svg = $('svg', box), gd = $('.gd', box);
+    hover(svg, $('.nb-tip', box), W, (sx) => {
+      if (sx < L || sx > W - R) { gd.style.display = 'none'; return null; }
+      const i = Math.max(0, Math.min(TERMS.length - 1, Math.round(((sx - L - 12) / (W - L - R - 24)) * (TERMS.length - 1))));
+      gd.setAttribute('x1', x(i)); gd.setAttribute('x2', x(i)); gd.style.display = '';
+      const k = TERMS[i][0], list = rows.map((r) => [r.bank, r[k]]).sort((a, b) => b[1] - a[1]);
+      return { x: x(i), y: T + 70, html: `<b>${TERMS[i][1]} 정기예금</b>${list.map(([b, v]) => `<div${b === curveBank ? ' style="font-weight:600"' : ''}><span>${esc(b)}</span><span>${pct(v)}</span></div>`).join('')}` };
+    });
+    svg.addEventListener('pointerleave', () => { gd.style.display = 'none'; });
+  }
+
+  // ── 표 ──
+  function tables() {
+    const box = $('#nb-tbl'); if (!box) return;
+    const heat = (v, lo, hi) => (v == null || hi === lo ? '' : ` style="background:color-mix(in srgb,var(--accent) ${Math.round(8 + 40 * (v - lo) / (hi - lo))}%,transparent)"`);
+    const cols = [['branches', '지점'], ['atms', 'ATM'], ['call', '수시입출금'], ['bonus', '보너스'], ['notice', '노티스'], ['y1', '정기 1년'], ['y5', '정기 5년']];
+    const ext = Object.fromEntries(cols.map(([c]) => { const v = SC.map((r) => r[c]).filter((x) => x != null); return [c, [Math.min(...v), Math.max(...v)]]; }));
+    const score = SC.map((r) => `<tr><td>${esc(r.bank)}</td>${cols.map(([c]) => { const v = r[c]; return `<td class="r num${v != null && v === ext[c][1] ? ' nb-best' : ''}"${heat(v, ...ext[c])}>${v == null ? '–' : c === 'branches' || c === 'atms' ? v : pct(v)}</td>`; }).join('')}</tr>`).join('');
+    const tx = Object.fromEntries(TERMS.map(([k]) => { const v = N.td.map((r) => r[k]).filter((x) => x != null); return [k, [Math.min(...v), Math.max(...v)]]; }));
+    const td = N.td.map((r) => `<tr><td>${esc(r.bank)} <small>${esc(r.group)}</small></td>${TERMS.map(([k]) => `<td class="r num${r[k] != null && r[k] === tx[k][1] ? ' nb-best' : ''}"${heat(r[k], ...tx[k])}>${pct(r[k])}</td>`).join('')}<td class="r num">${nz0(r.min)}</td><td>${srcA(r.src)}</td></tr>`).join('');
+    const sv = N.sv.slice().sort((a, b) => b.rate - a.rate).map((r) => `<tr><td>${esc(r.provider)}</td><td style="white-space:normal;min-width:140px">${esc(r.product)}</td><td>${esc(r.type)}</td><td class="r num">${pct(r.rate)}</td><td class="r num">${pct(r.base)}</td><td style="white-space:normal;min-width:180px"><small>${esc(r.cond)}</small></td><td>${srcA(r.src)}</td></tr>`).join('');
+    box.innerHTML = `<h2>은행 한눈에 비교</h2><p class="hint">색이 진할수록 그 열에서 좋은 값, 굵게 = 1위. 지점·ATM은 오클랜드 기준, 금리는 그 은행 상품 중 최고.</p>
+      <div class="tbl"><table><thead><tr><th>은행</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>${score}</tbody></table></div>
+      <details class="vt"><summary>은행별 정기예금 금리표 (기간 전체)</summary><div class="tbl"><table><thead><tr><th>은행</th>${TERMS.map(([, l]) => `<th class="r">${l}</th>`).join('')}<th class="r">최소 금액</th><th>출처</th></tr></thead><tbody>${td}</tbody></table></div><p class="hint">중소형 은행은 6개월·1년·2년만 확인했어요.</p></details>
+      <details class="vt"><summary>통장 상품 전체 (${N.sv.length})</summary><div class="tbl"><table><thead><tr><th>은행·회사</th><th>상품</th><th>유형</th><th class="r">최고</th><th class="r">기본</th><th>조건</th><th>출처</th></tr></thead><tbody>${sv}</tbody></table></div></details>`;
+  }
+
+  // ── 세후 이자 계산기 ──
+  function calc() {
+    const box = $('#nb-calc'); if (!box) return;
+    if (!$('#nb-amt', box)) {
+      box.innerHTML = `<h2>내 돈이면 1년 세후 이자는?</h2><p class="hint">이자소득세(RWT)는 소득 구간 세율로 떼고, PIE 상품은 최대 28%(PIR)만 떼요. 정기예금은 1년 만기, 통장은 금리가 1년 내내 같다고 가정한 대략값이에요.</p>
+        <div class="calc"><label for="nb-amt">맡길 금액 (NZ$)<input id="nb-amt" type="text" inputmode="numeric" autocomplete="off" value="${amt.toLocaleString('en-NZ')}" data-num></label>
+          <label for="nb-tax">내 세율 (연소득 기준)<select id="nb-tax">${[[10.5, '10.5% (연 $15,600 이하)'], [17.5, '17.5% (~$53,500)'], [30, '30% (~$78,100)'], [33, '33% (~$180,000)'], [39, '39% ($180,000 초과)']].map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+        <div id="nb-res"></div>`;
+      $('#nb-amt', box).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { amt = v; res(); } });
+      $('#nb-tax', box).addEventListener('change', (e) => { tax = +e.target.value; res(); });
+    }
+    res();
+  }
+  function res() {
+    const L = afterTax(N.td, N.sv, amt, tax).slice(0, 8), mxv = L.length ? L[0].net : 1;
+    const near = (b) => { const r = ACC.find((x) => x.bank === b); return r ? `지점 ${r.branches}·ATM ${r.atms}` : '오클랜드 지점 없음'; };
+    $('#nb-res').innerHTML = L.length ? `<div class="nb-grp">${L.map((d, i) => `<div class="nb-row r3"><span class="n">${i === 0 ? '🥇 ' : ''}${esc(d.name)}<small>${pct(d.rate)} · ${esc(d.kind)}${d.pie ? ` · PIE 세율 ${(d.t * 100).toFixed(1)}%` : ''}${d.bonus ? ' · 조건 충족 시' : ''} · ${near(d.bank)}</small></span>
+        <div class="nb-tr"><i style="width:${(d.net / mxv * 100).toFixed(1)}%;background:${i === 0 ? 'var(--accent)' : 'color-mix(in srgb,var(--accent) 45%,transparent)'}"></i></div><span class="v"><b>${nz0(d.net)}</b></span></div>`).join('')}</div>
+      <p class="hint">1위와 8위 차이 ${nz0(L[0].net - L[L.length - 1].net)}/년. 비은행 상품(Squirrel·Wedge)은 예금자보호 대상인지 따로 확인하세요.</p>` : '<p class="hint">금액을 넣어 주세요.</p>';
+  }
+
+  function notes() {
+    const box = $('#nb-notes'); if (!box) return;
+    box.innerHTML = `<h2>읽을 때 주의</h2><ul class="pnotes">${N.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <details class="kb-src"><summary>출처 (${N.sources.length}) · ${esc(N.checked)} 확인</summary><ol>${N.sources.map((s) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ol></details>`;
+  }
+
+  function render() {
+    if (!N) return;
+    ACC = access(N.loc); SC = score(N.td, N.sv, ACC); BEST = best(N.td, N.sv, ACC);
+    hero(); trade(); maps(); bars(); curve(); tables(); calc(); notes(); drawn = true;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-nbt]'); if (t) { tradeKey = t.dataset.nbt; trade(); return; }
+    const c = e.target.closest && e.target.closest('[data-nbc]'); if (c) { curveBank = c.dataset.nbc; curve(); return; }
+    const j = e.target.closest && e.target.closest('.nb-jump a'); if (j) { e.preventDefault(); document.querySelector(j.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  function load() {
+    if (N || !$('#nb-hero')) return;
+    N = {};
+    fetch('data/nz-banks.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { N = j; if (document.body.dataset.view === 'bank') render(); })
+      .catch(() => { N = null; $('#nb-hero').innerHTML = '<p class="hint">은행 자료를 불러오지 못했어요.</p>'; });
+  }
+  // 은행 탭을 열 때 그림(화면 폭 필요 없음 — viewBox 기준이라 숨은 상태에서도 되지만 처음 열 때 한 번만)
+  const obs = () => { if (document.body.dataset.view === 'bank') { load(); if (N && N.td && !drawn) render(); } };
+  new MutationObserver(obs).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { load(); obs(); }); else { load(); obs(); }
+})(typeof window !== 'undefined' ? window : globalThis);
