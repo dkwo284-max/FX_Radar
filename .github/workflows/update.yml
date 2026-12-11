@@ -30,6 +30,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pytest && python -m pytest -q tests
       - run: node tests/limit_test.js
+      - run: node tests/krbanks_test.js
       - name: Build fx.json
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

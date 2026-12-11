@@ -1,0 +1,353 @@
+{
+ "_note": "한국에서 원화→NZD 환전·보관·송금 비교. 숫자는 웹 검색으로 찾은 공식 페이지·기사·블로그 값이고 은행 앱의 실제 고시와 다를 수 있어요. 바꿀 때는 checked·src·status 를 함께 고치세요. 화면(krbanks.js)은 이 파일만 씁니다. status: ok=공식 페이지 확인, mid=기사·2차 자료, chk=확인 필요(값이 없거나 조건 불명).",
+ "checked": "2026-12-11",
+ "exchange": {
+  "per_krw": 1000000,
+  "items": [
+   {
+    "id": "branch",
+    "name": "은행 창구 현찰 (우대 없음)",
+    "kind": "현찰",
+    "cost_pct": 1.97,
+    "status": "mid",
+    "note": "우리은행 2026.9.1 고시 예: 매매기준율 810.85원, 현찰 살 때 826.82원",
+    "src": 0
+   },
+   {
+    "id": "app70",
+    "name": "은행 앱 현찰 환전 (우대 70%)",
+    "kind": "현찰",
+    "cost_pct": 0.59,
+    "status": "mid",
+    "note": "NZD 우대율은 은행·이벤트마다 달라요. 주요 통화(달러·엔·유로)만 90%인 곳이 많아요",
+    "src": 0
+   },
+   {
+    "id": "app90",
+    "name": "은행 앱 현찰 환전 (우대 90%)",
+    "kind": "현찰",
+    "cost_pct": 0.2,
+    "status": "mid",
+    "note": "NZD에 90%를 주는지 앱에서 확인하세요",
+    "src": 0
+   },
+   {
+    "id": "toss",
+    "name": "토스뱅크 외화통장",
+    "kind": "외화통장",
+    "cost_pct": 0,
+    "status": "ok",
+    "note": "공식 17개 통화 목록에 NZD 포함, 살 때·팔 때 환전 수수료 없음. 현찰 수령은 안 됨",
+    "src": 1
+   },
+   {
+    "id": "travellog",
+    "name": "하나 트래블로그",
+    "kind": "트래블카드",
+    "cost_pct": null,
+    "status": "chk",
+    "note": "NZD 환율 우대 이벤트가 2025.12.31로 끝나 지금 우대율은 앱에서 확인 필요. 재환전 1% 수수료",
+    "src": 2
+   },
+   {
+    "id": "wallet",
+    "name": "트래블월렛",
+    "kind": "트래블카드",
+    "cost_pct": null,
+    "status": "chk",
+    "note": "달러·유로·엔만 무료이고 NZD 같은 기타 통화는 수수료가 붙을 수 있음",
+    "src": 2
+   }
+  ]
+ },
+ "deposit": {
+  "items": [
+   {
+    "where": "kr",
+    "name": "우리은행 외화보통예금 (NZD)",
+    "term": "수시",
+    "rate": 0.04,
+    "asof": "2026-12-08",
+    "status": "ok",
+    "src": 3
+   },
+   {
+    "where": "kr",
+    "name": "KB국민 외화정기예금 (NZD, 거주자)",
+    "term": "1~2개월",
+    "rate": 2.2,
+    "asof": "조회일 미표기",
+    "status": "ok",
+    "src": 4
+   },
+   {
+    "where": "kr",
+    "name": "우리은행 외화정기예금 (NZD, 거주자)",
+    "term": "12개월 이상",
+    "rate": 3.19,
+    "asof": "조회일 미표기",
+    "status": "ok",
+    "src": 5
+   },
+   {
+    "where": "nz",
+    "name": "뉴질랜드 Heartland 노티스 90일",
+    "term": "90일 통지",
+    "rate": 3.25,
+    "asof": "2026-12-10",
+    "status": "mid",
+    "src": 6
+   },
+   {
+    "where": "nz",
+    "name": "뉴질랜드 Kiwibank 정기예금",
+    "term": "1년",
+    "rate": 4.2,
+    "asof": "2026-12-08",
+    "status": "mid",
+    "src": 7
+   }
+  ],
+  "note": "하나·신한의 NZD 예금 금리는 찾지 못했어요. 뉴질랜드 이자는 뉴질랜드 세금(거주자 RWT·비거주자 NRWT) 기준이 달라 세후로는 차이가 줄 수 있어요."
+ },
+ "remit": {
+  "spread_pct": 1.5,
+  "spread_note": "NZD 송금 보낼 때(전신환매도율)는 매매기준율보다 약 1.5% 높게 고시된 예(스탠다드차타드)를 기본값으로 썼어요. 실제 마진은 은행·시각마다 달라요.",
+  "pref_default": 50,
+  "mid_fee_nzd": 20,
+  "mid_note": "중개은행 수수료는 경로마다 달라 NZ$20으로 가정했어요(OUR 조건으로 보내면 한국에서 미리 낼 수 있음).",
+  "recv": [
+   {
+    "bank": "Kiwibank",
+    "fee": 12,
+    "status": "ok",
+    "src": 8
+   },
+   {
+    "bank": "ANZ",
+    "fee": 15,
+    "status": "ok",
+    "src": 9,
+    "note": "NZ$300 미만은 무료",
+    "free_under": 300
+   },
+   {
+    "bank": "BNZ",
+    "fee": 10,
+    "status": "mid",
+    "src": 10
+   },
+   {
+    "bank": "ASB",
+    "fee": 15,
+    "status": "mid",
+    "src": 10
+   },
+   {
+    "bank": "Westpac",
+    "fee": 15,
+    "status": "mid",
+    "src": 10
+   }
+  ],
+  "items": [
+   {
+    "id": "kb",
+    "name": "KB국민 (비대면)",
+    "kind": "시중은행",
+    "fee": [
+     [
+      5000,
+      3000
+     ],
+     [
+      null,
+      5000
+     ]
+    ],
+    "cable": 5000,
+    "status": "mid",
+    "src": 11
+   },
+   {
+    "id": "hana",
+    "name": "하나 (비대면)",
+    "kind": "시중은행",
+    "fee": [
+     [
+      5000,
+      3000
+     ],
+     [
+      null,
+      5000
+     ]
+    ],
+    "cable": 5000,
+    "status": "mid",
+    "src": 11
+   },
+   {
+    "id": "nh",
+    "name": "NH농협 (비대면)",
+    "kind": "시중은행",
+    "fee": [
+     [
+      5000,
+      3000
+     ],
+     [
+      null,
+      5000
+     ]
+    ],
+    "cable": 5000,
+    "status": "mid",
+    "src": 11
+   },
+   {
+    "id": "woori",
+    "name": "우리 (비대면)",
+    "kind": "시중은행",
+    "fee": [
+     [
+      null,
+      10000
+     ]
+    ],
+    "cable": 0,
+    "status": "chk",
+    "src": 11,
+    "note": "개인 비대면 전신료 면제라는 기사와 전신료 8,000원은 우대 안 된다는 안내가 엇갈려요"
+   },
+   {
+    "id": "shinhan",
+    "name": "신한 (비대면)",
+    "kind": "시중은행",
+    "fee": [
+     [
+      500,
+      2500
+     ],
+     [
+      10000,
+      10000
+     ],
+     [
+      null,
+      12500
+     ]
+    ],
+    "cable": 8000,
+    "status": "mid",
+    "src": 11,
+    "note": "1만 달러 기준 송금수수료 1만원 + 전신료 8,000원. 금액 구간별 2,500~12,500원 (중간 구간은 1만원으로 근사)"
+   },
+   {
+    "id": "kbank",
+    "name": "케이뱅크",
+    "kind": "인터넷은행",
+    "fee": [
+     [
+      null,
+      3500
+     ]
+    ],
+    "cable": 0,
+    "status": "chk",
+    "src": 11,
+    "note": "건당 3,500원, 전신료 없음. NZD로 바로 보낼 수 있는지 확인 필요"
+   },
+   {
+    "id": "kakao",
+    "name": "카카오뱅크",
+    "kind": "인터넷은행",
+    "fee": [
+     [
+      null,
+      4900
+     ]
+    ],
+    "cable": 0,
+    "status": "chk",
+    "src": 11,
+    "note": "원화 해외계좌송금 건당 4,900원. NZD 수취 지원 여부 확인 필요"
+   },
+   {
+    "id": "toss",
+    "name": "토스뱅크",
+    "kind": "인터넷은행",
+    "fee": [
+     [
+      null,
+      3900
+     ]
+    ],
+    "cable": 0,
+    "waived": "2026-12-31",
+    "status": "chk",
+    "src": 11,
+    "note": "기본 3,900원인데 올해 말까지 면제. 외화통장(무료 환전)에서 NZD로 보낼 수 있으면 환율 마진도 0에 가까움 — 확인 필요"
+   }
+  ],
+  "excluded": "Wise는 한국에서 원화를 보내는 송금을 지원하지 않아 뺐어요. 국내 소액송금업체(모인·한패스·센트비 등)는 뉴질랜드 노선 수수료를 확인하지 못했어요."
+ },
+ "sources": [
+  {
+   "t": "글래스월렛 — 뉴질랜드 환율 100만원 환전, 수수료 2만원 넘을까? (우리은행 2026.9.1 고시 예)",
+   "u": "https://glasswallet.com/blog/new-zealand-exchange-rate-cost-guide/"
+  },
+  {
+   "t": "토스뱅크 — 외화통장 환전 안내 (지원 통화·수수료)",
+   "u": "https://www.tossbank.com/articles/currency-exchange"
+  },
+  {
+   "t": "홀라플라이 — 트래블로그·트래블월렛 비교 (2026)",
+   "u": "https://esim.holafly.com/ko/travel-tips/travel-log-travel-wallet-comparison/"
+  },
+  {
+   "t": "우리은행 — 외화보통예금 금리",
+   "u": "https://svc.wooribank.com/svc/Dream?withyou=CMCOM0195"
+  },
+  {
+   "t": "KB국민은행 — 외화예금 금리",
+   "u": "https://obank.kbstar.com/quics?page=C101408"
+  },
+  {
+   "t": "우리은행 — 외화정기예금 금리",
+   "u": "https://svc.wooribank.com/svc/Dream?withyou=CMCOM0191"
+  },
+  {
+   "t": "Coronet Wealth — NZ savings account rates (2026.12.10)",
+   "u": "https://www.coronetwealth.co.nz/savings-account-rates"
+  },
+  {
+   "t": "Term Deposit Rates NZ (2026.12.8)",
+   "u": "https://www.termdepositrates.co.nz/"
+  },
+  {
+   "t": "Kiwibank — Personal Banking Fees & Limits (2026.5.14 시행)",
+   "u": "https://media.kiwibank.co.nz/media/documents/Personal_Banking_Fees_and_Limits_May26.pdf"
+  },
+  {
+   "t": "ANZ NZ — Fees and Charges (2026.12.1 시행)",
+   "u": "https://www.anz.co.nz/content/dam/anzconz/documents/rates-fees-agreements/ANZ-fees-charges.pdf"
+  },
+  {
+   "t": "newzealand-finance.nz — Bank fees comparison NZ",
+   "u": "https://newzealand-finance.nz/bank-fees-comparison-nz/"
+  },
+  {
+   "t": "아시아투데이 (2026.3.12) — 해외송금 비용, 은행별 수수료 최대 수 배 차이",
+   "u": "https://www.asiatoday.co.kr/kn/view.php?key=20260312010003814"
+  },
+  {
+   "t": "아시아투데이 (2026.8.10) — 해외송금, 어디서 보내야 쌀까",
+   "u": "https://www.asiatoday.co.kr/kn/view.php?key=20260810010003221"
+  },
+  {
+   "t": "스탠다드차타드 — 환율 조회 (NZD 송금 보낼 때 예시)",
+   "u": "https://www.standardchartered.co.kr/np/kr/pl/et/ExchangeRateP1.jsp"
+  }
+ ]
+}
