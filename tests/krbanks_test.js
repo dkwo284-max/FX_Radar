@@ -35,7 +35,12 @@ for (const it of J.remit.items) {
   const v = K.quote(it, 5e6, { ...o, recv: J.remit.recv[0] });
   assert.ok(Number.isFinite(v.nzd) && v.nzd > 0, it.id);
   assert.ok(J.sources[it.src], `src ${it.id}`);
+  if (it.src2 != null) assert.ok(J.sources[it.src2], `src2 ${it.id}`);
 }
+assert.ok(J.remit.items.filter((x) => x.nzd !== false).length >= 3, '비교할 은행이 너무 적음');
+for (const k of ['spread_src', 'pref_src', 'excluded_src']) if (J.remit[k] != null) assert.ok(J.sources[J.remit[k]], k);
+assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(J.checked), 'checked 날짜 형식');
+for (const c of J.changes || []) assert.ok(c.date && Array.isArray(c.items) && c.items.length, 'changes 형식');
 for (const x of [...J.exchange.items, ...J.deposit.items, ...J.remit.recv]) {
   assert.ok(['ok', 'mid', 'chk'].includes(x.status), JSON.stringify(x));
   assert.ok(J.sources[x.src], `src ${x.name || x.bank}`);

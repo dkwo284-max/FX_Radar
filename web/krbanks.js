@@ -44,27 +44,30 @@
   const fmtKo = (v) => (root.NumFmt && NumFmt.ko ? NumFmt.ko(v) : '');
   const parse = (s) => (root.NumFmt && NumFmt.parse ? NumFmt.parse(s) : Number(String(s).replace(/[^\d.]/g, '')));
 
-  let K = null, FX = null, view = 'ex', amt = 10000000, pref = null, recvBank = 'Kiwibank', zeroToss = false, mounted = false;
+  const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  let K = null, FX = null, view = 'ex', amt = 10000000, pref = null, recvBank = 'Kiwibank', mounted = false;
 
   function rates() {
     const r = FX?.pairs?.KRW?.last, u = FX?.pairs?.USD?.last;
     return r && u ? { r, usdkrw: r / u, date: FX.pairs.KRW.date } : null;
   }
-  const srcA = (i) => (K.sources[i] ? `<a href="${esc(K.sources[i].u)}" target="_blank" rel="noopener">[${i + 1}]</a>` : '');
+  const srcA = (i, j) => [i, j].filter((k) => k != null && K.sources[k]).map((k) => `<a href="${esc(K.sources[k].u)}" target="_blank" rel="noopener">[${k + 1}]</a>`).join(' ');
+  /** 기한(until)이 지난 이벤트 가격은 '확인 필요'로 */
+  const live = (x) => (x.until && x.until < today() ? { ...x, cost_pct: null, status: 'chk', note: `${x.until} 이벤트 기간이 끝났어요. 지금 우대율 확인 필요. ${x.note}` } : x);
 
   // ── 환전·보관 ──
   function exchangeView(R) {
     const E = K.exchange, per = E.per_krw;
-    const rows = E.items.map((x) => ({ ...x, costWon: x.cost_pct == null ? null : (per * x.cost_pct) / 100, got: x.cost_pct == null ? null : per / (R.r * (1 + x.cost_pct / 100)) }));
+    const rows = E.items.map(live).map((x) => ({ ...x, costWon: x.cost_pct == null ? null : (per * x.cost_pct) / 100, got: x.cost_pct == null ? null : per / (R.r * (1 + x.cost_pct / 100)) }));
     const known = rows.filter((x) => x.costWon != null).sort((a, b) => a.costWon - b.costWon);
     const best = known[0], worst = known[known.length - 1], max = worst.costWon || 1;
     const sorted = [...known, ...rows.filter((x) => x.costWon == null)];
     const bars = sorted.map((x) => {
       const w = x.costWon == null ? 0 : Math.max(0.6, (x.costWon / max) * 100);
-      return `<div class="kb-row${x === best ? ' best' : ''}"><div class="kb-nm"><b>${esc(x.name)}</b><small>${esc(x.kind)} ${chip(x.status)}</small></div>
+      return `<div class="kb-row${x === best ? ' best' : ''}"><div class="kb-nm"><b>${esc(x.name)}</b><small>${esc(x.kind)}${x.until && x.cost_pct != null ? ` · ${esc(x.until.slice(5).replace('-', '.'))}까지` : ''} ${chip(x.status)}</small></div>
         <div class="kb-tr${x.costWon == null ? ' na' : ''}" title="${esc(x.note)}">${x.costWon == null ? '<em>우대율 확인 필요</em>' : `<i style="width:${w.toFixed(1)}%"></i>`}</div>
         <div class="kb-v">${x.costWon == null ? '—' : `<b>${won(x.costWon)}</b><small>${nzd(x.got)} 받음</small>`}</div>
-        <div class="kb-note">${esc(x.note)} ${srcA(x.src)}</div></div>`;
+        <div class="kb-note">${esc(x.note)} ${srcA(x.src, x.src2)}</div></div>`;
     }).join('');
 
     const Dp = K.deposit.items.slice().sort((a, b) => b.rate - a.rate), dmax = Math.max(...Dp.map((x) => x.rate));
@@ -95,7 +98,8 @@
   }
   function remitView(R) {
     const M = K.remit, o = opts(R);
-    const Q = M.items.map((x) => ({ x, q: quote(x, amt, { ...o, zeroSpread: zeroToss && x.id === 'toss' }) })).sort((a, b) => a.q.cost - b.q.cost);
+    const Q = M.items.filter((x) => x.nzd !== false).map((x) => ({ x, q: quote(x, amt, o) })).sort((a, b) => a.q.cost - b.q.cost);
+    const no = M.items.filter((x) => x.nzd === false);
     const best = Q[0], worst = Q[Q.length - 1], cmax = worst.q.cost || 1;
     const CL = { margin: ['환율 마진', 'var(--accent)'], kr: ['한국 송금·전신료', 'var(--c-krw)'], nz: ['중개·NZ 수취 수수료', 'var(--muted)'] };
     const rows = Q.map(({ x, q }, i) => {
@@ -104,7 +108,7 @@
       return `<div class="kb-row${i === 0 ? ' best' : ''}"><div class="kb-nm"><b>${esc(x.name)}</b><small>${esc(x.kind)} ${chip(x.status)}</small></div>
         <div class="kb-tr st">${seg}</div>
         <div class="kb-v"><b>${nzd(q.nzd)}</b><small>${i === 0 ? '최저 비용' : `−${nzd(-gap)}`} · 비용 ${pc(q.pct)}</small></div>
-        ${x.note || (x.waived && x.waived >= today()) ? `<div class="kb-note">${x.waived && x.waived >= today() ? `송금수수료 ${esc(x.waived)}까지 면제(계산엔 기본 수수료 반영). ` : ''}${esc(x.note || '')} ${srcA(x.src)}</div>` : ''}</div>`;
+        ${x.note ? `<div class="kb-note">${esc(x.note)} ${srcA(x.src, x.src2)}</div>` : ''}</div>`;
     }).join('');
     const fixedSpread = Math.max(...Q.map((v) => v.q.parts.kr)) - Math.min(...Q.map((v) => v.q.parts.kr));
     const q0 = quote(best.x, amt, { ...o, pref: 0 }), q90 = quote(best.x, amt, { ...o, pref: 90 });
@@ -115,19 +119,18 @@
         <label for="kb-pref">환율 우대율 <b id="kb-pref-v">${pref}%</b><input id="kb-pref" type="range" min="0" max="90" step="10" value="${pref}"><small class="hint">마진 ${M.spread_pct}% 중 깎아주는 비율</small></label>
         <label for="kb-recv">뉴질랜드 받는 은행<select id="kb-recv">${M.recv.map((x) => `<option${x.bank === recvBank ? ' selected' : ''}>${esc(x.bank)}</option>`).join('')}</select><small class="hint">수취 수수료 NZ$${o.recv.fee}${o.recv.note ? ' · ' + esc(o.recv.note) : ''} + 중개 NZ$${M.mid_fee_nzd}(가정)</small></label>
       </div>
-      <label class="kb-ck"><input type="checkbox" id="kb-toss"${zeroToss ? ' checked' : ''}> 토스뱅크는 외화통장 무료 환전 후 NZD로 보낸다고 가정 (지원 여부 확인 필요)</label>
       <p class="kb-lead">${won(amt)}을 보내면 <b>${esc(best.x.name)}</b>이 <b>${nzd(best.q.nzd)}</b>로 가장 많이 받고, ${esc(worst.x.name)}보다 <b>${nzd(best.q.nzd - worst.q.nzd)}</b> 더 받아요.
         은행 간 고정 수수료 차이는 최대 ${won(fixedSpread)}인데, 우대율을 0%→90%로 올리면 <b>${nzd(prefGain)}</b>(${won(prefGain * R.r)}) 차이가 나요${prefGain * R.r > fixedSpread ? ' — 이 금액에선 <b>은행 고르기보다 우대율이 더 중요</b>해요' : ' — 이 금액에선 <b>고정 수수료가 더 중요</b>해요'}.</p>
       <div class="legend">${Object.values(CL).map(([n, c]) => `<span><i style="background:${c};height:8px"></i>${n}</span>`).join('')}<span>막대 = 총비용(원) · 오른쪽 = 받는 NZD</span></div>
       <div class="kb-bars">${rows}</div>
+      ${no.length ? `<p class="kb-no">🚫 NZD로 못 보내는 곳: ${no.map((x) => `<b>${esc(x.name)}</b> — ${esc(x.note)} ${srcA(x.src, x.src2)}`).join(' · ')}</p>` : ''}
       <h3 class="kb-h">금액이 커지면? <span class="hint">총비용 %(가로축 로그)</span></h3>
       <div id="kb-curve"></div>
       <details class="vt"><summary>표로 보기</summary><div class="tbl"><table><thead><tr><th>은행</th><th class="r">송금수수료</th><th class="r">전신료</th><th class="r">환율 마진</th><th class="r">NZ 쪽</th><th class="r">총비용</th><th class="r">받는 NZD</th><th>확인</th><th>출처</th></tr></thead><tbody>
-      ${Q.map(({ x, q }) => `<tr><td>${esc(x.name)}</td><td class="r num">${won(q.fee)}</td><td class="r num">${won(q.cable)}</td><td class="r num">${won(q.parts.margin)}</td><td class="r num">${won(q.parts.nz)}</td><td class="r num">${won(q.cost)} <small>${pc(q.pct)}</small></td><td class="r num">${nzd(q.nzd)}</td><td>${chip(x.status)}</td><td>${srcA(x.src)}</td></tr>`).join('')}
+      ${Q.map(({ x, q }) => `<tr><td>${esc(x.name)}</td><td class="r num">${won(q.fee)}</td><td class="r num">${won(q.cable)}</td><td class="r num">${won(q.parts.margin)}</td><td class="r num">${won(q.parts.nz)}</td><td class="r num">${won(q.cost)} <small>${pc(q.pct)}</small></td><td class="r num">${nzd(q.nzd)}</td><td>${chip(x.status)}</td><td>${srcA(x.src, x.src2)}</td></tr>`).join('')}
       </tbody></table></div></details>
-      <p class="hint">${esc(M.spread_note)} ${esc(M.mid_note)} ${esc(M.excluded)} 모든 은행에 같은 마진을 넣었으니 <b>실제 차이는 은행 앱의 '송금 보낼 때 환율'과 우대율</b>로 확인하세요.</p>`;
+      <p class="hint">${esc(M.spread_note)} ${srcA(M.spread_src)} ${esc(M.pref_note || '')} ${srcA(M.pref_src)} ${esc(M.mid_note)} ${esc(M.excluded)} ${srcA(M.excluded_src)} 모든 은행에 같은 마진을 넣었으니 <b>실제 차이는 은행 앱의 '송금 보낼 때 환율'과 우대율</b>로 확인하세요.</p>`;
   }
-  const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
 
   /** 금액별 총비용% — 우대율별 띠(은행 간 최저~최고) */
   function curve(R) {
@@ -136,7 +139,7 @@
     const xs = []; for (let e = 6; e <= 8.0001; e += 0.05) xs.push(Math.pow(10, e));
     const prefs = [...new Set([0, pref, 90])].sort((a, b) => a - b);
     const S = prefs.map((p) => xs.map((a) => {
-      const ps = M.items.map((x) => quote(x, a, { ...o, pref: p, zeroSpread: zeroToss && x.id === 'toss' }).pct);
+      const ps = M.items.filter((x) => x.nzd !== false).map((x) => quote(x, a, { ...o, pref: p }).pct);
       return [Math.min(...ps), Math.max(...ps)];
     }));
     const W = 640, H = 230, L = 40, Rm = 74, T = 12, B = 26;
@@ -187,9 +190,13 @@
       p.addEventListener('input', () => { $('#kb-pref-v').textContent = `${p.value}%`; });
       p.addEventListener('change', () => { pref = +p.value; render(); $('#kb-pref')?.focus(); });
       $('#kb-recv').addEventListener('change', (e) => { recvBank = e.target.value; render(); $('#kb-recv')?.focus(); });
-      $('#kb-toss').addEventListener('change', (e) => { zeroToss = e.target.checked; render(); $('#kb-toss')?.focus(); });
     }
-    $('.kb-src', box).innerHTML = `<summary>출처 (${K.sources.length}) · ${esc(K.checked)} 확인</summary><ol>${K.sources.map((s) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ol>`;
+    const age = Math.round((Date.parse(today()) - Date.parse(K.checked)) / 864e5);
+    $('.kb-fresh', box).innerHTML = `${age > 10 ? '⚠️ ' : ''}마지막 확인 ${esc(K.checked)}${age > 0 ? ` (${age}일 전)` : ' (오늘)'} · 매주 자동 재확인${age > 10 ? ' — 이번 주 갱신이 늦어지고 있어요' : ''}`;
+    const ch = (K.changes || [])[0];
+    $('.kb-chg', box).hidden = !ch;
+    if (ch) $('.kb-chg', box).innerHTML = `<summary>${esc(ch.date)} 확인에서 바뀐 것 (${ch.items.length})</summary><ul>${ch.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    $('.kb-src:not(.kb-chg)', box).innerHTML = `<summary>출처 (${K.sources.length}) · ${esc(K.checked)} 확인</summary><ol>${K.sources.map((s) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ol>`;
   }
 
   function mount(D) {
