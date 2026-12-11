@@ -57,7 +57,35 @@
     items.forEach((d) => { d.net = (amt * d.rate / 100) * (1 - d.t); });
     return items.sort((a, b) => b.net - a.net);
   }
-  const api = { access, score, best, afterTax, isOff, TERMS };
+  /**
+   * 추천 우선순위 — 항목별로 '금리 점수'(그 항목 안에서 최저 0 ~ 최고 1)와 '접근성 점수'(오클랜드 지점+ATM, 로그 눈금 0~1)를
+   * 가중합해 100점으로. w = 사용자가 고른 접근성 중요도(0~1), 항목마다 배수를 곱함(생활비 통장은 접근성을 더, 정기예금은 덜).
+   * 비은행(예금자보호 다름)은 뺌. 같은 은행 상품이 여럿이면 점수가 가장 높은 하나만.
+   */
+  const RK_MULT = { daily: 1.5, park: 0.6, td: 0.35 };
+  function recommend(td, sv, acc, o = {}) {
+    const w = o.w ?? 0.4, term = o.term || 'y1';
+    const amax = Math.max(1, ...acc.map((a) => a.total));
+    const A = (bank) => { const a = acc.find((r) => r.bank === bank) || { branches: 0, atms: 0, total: 0 }; return { branches: a.branches, atms: a.atms, total: a.total, s: Math.log1p(a.total) / Math.log1p(amax) }; };
+    const rank = (items, wa) => {
+      const rs = items.map((d) => d.rate), lo = Math.min(...rs), hi = Math.max(...rs);
+      const out = items.map((d) => {
+        const a = A(d.bank), r = hi === lo ? 1 : (d.rate - lo) / (hi - lo);
+        return { ...d, acc: a, wa, pr: (1 - wa) * r * 100, pa: wa * a.s * 100, score: Math.round(((1 - wa) * r + wa * a.s) * 100) };
+      }).sort((x, y) => y.pr + y.pa - (x.pr + x.pa) || y.rate - x.rate || y.acc.total - x.acc.total);
+      const seen = new Set(); return out.filter((d) => (seen.has(d.bank) ? false : seen.add(d.bank)));
+    };
+    const banks = sv.filter((r) => r.bank && r.rate != null);
+    const svItem = (r) => ({ bank: r.provider, product: r.product, type: r.type, rate: r.rate, base: r.base ?? null, cond: r.cond, pie: !!r.pie, off: isOff(r) });
+    const cl = (v) => Math.max(0, Math.min(0.95, v));
+    return {
+      daily: rank(banks.filter((r) => r.type === '수시입출금').map(svItem), cl(w * RK_MULT.daily)),
+      park: rank(banks.map(svItem), cl(w * RK_MULT.park)),
+      td: rank(td.filter((r) => r[term] != null).map((r) => ({ bank: r.bank, product: `${(TERMS.find(([k]) => k === term) || [, term])[1]} 정기예금`, rate: r[term], min: r.min, off: isOff(r, term) })), cl(w * RK_MULT.td)),
+      access: acc.filter((a) => a.total > 0).map((a) => ({ bank: a.bank, acc: A(a.bank), score: Math.round(A(a.bank).s * 100) })),
+    };
+  }
+  const api = { access, score, best, afterTax, isOff, recommend, TERMS };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FXNzBanks = api;
 
@@ -67,7 +95,8 @@
   const pct = (v) => (v == null ? '–' : `${Number(v).toFixed(2)}%`);
   const nz0 = (v) => `NZ$${Math.round(v).toLocaleString('en-NZ')}`;
   const srcA = (ids) => (ids || []).filter((i) => N.sources[i]).map((i) => `<a href="${esc(N.sources[i].u)}" target="_blank" rel="noopener">[${i + 1}]</a>`).join(' ');
-  let N = null, ACC = [], SC = [], BEST = {}, tradeKey = 'savings', curveBank = null, amt = 50000, tax = 33, drawn = false;
+  let N = null, ACC = [], SC = [], BEST = {}, tradeKey = 'savings', curveBank = null, amt = 50000, tax = 33, drawn = false, rkMode = 'bal', rkTerm = 'y1';
+  const RK_MODES = [['rate', '금리 우선', 0.15], ['bal', '균형', 0.4], ['near', '가까운 은행 우선', 0.7]];
   const fitW = (box, max) => Math.max(330, Math.min(max, (box.clientWidth || max) - 32));
   const OFF = '<span class="nb-off" title="은행 공식 페이지에서 확인">✓ 공식</span>', CMP = '<span class="nb-cmp" title="비교 사이트 값">비교 사이트</span>';
   const tag = (o) => (o == null ? '' : o ? OFF : CMP);
@@ -80,7 +109,7 @@
     const tile = (k, label, v, sub, acc) => `<div class="nb-k${acc ? ' acc' : ''}"><span>${label}</span><b>${v}</b><small>${esc(sub)}${acc ? '' : ` ${tag(t(k).off)}`}</small></div>`;
     const lowAcc = SC.filter((r) => r.total <= 3 && r.savings != null).sort((a, b) => b.savings - a.savings).slice(0, 2).map((r) => r.bank);
     $('#nb-hero').innerHTML = `<div class="nb-top"><h2>🇳🇿 뉴질랜드 은행 금리 · 오클랜드 접근성</h2>
-        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#kb-panel">🇰🇷 한국 은행</a></nav></div>
+        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-rank">추천 순위</a><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#kb-panel">🇰🇷 한국 은행</a></nav></div>
       <p class="nb-lead">가장 높은 금리는 <b>${esc(t('td60').who)} 5년 정기예금 ${pct(t('td60').value)}</b>, 바로 꺼낼 수 있는 은행 통장은 <b>${esc(t('call').who)} ${esc(t('call').what)} ${pct(t('call').value)}</b>예요.
         오클랜드에서 지점·ATM이 가장 많은 은행은 <b>${esc(t('access').who)}(${t('access').value}곳)</b>${lowAcc.length ? `인데, 금리가 높은 ${esc(lowAcc.join('·'))}는 오클랜드 지점이 거의 없어요` : ''}.</p>
       <div class="nb-kpis">
@@ -94,6 +123,53 @@
         ${tile('atms', '오클랜드 ATM 최다', `${t('atms').value}곳`, t('atms').who, 1)}
       </div>
       <p class="hint">금리: 연 이율·세전. ${OFF} = ${esc(offBanks())} 공식 페이지에서 ${esc(N.official_checked || N.checked)} 확인, 나머지는 비교 사이트(${esc(N.checked)})${age > 10 ? ` <b class="down">(⚠️ ${age}일 전)</b>` : ''} · 매주 자동 재확인 · 지점·ATM: OpenStreetMap ${esc(N.loc_asof)} (실제보다 적게 잡힘) · 가입 전 은행 사이트에서 다시 확인하세요</p>`;
+  }
+
+  // ── 추천 우선순위 (항목별 카드 4개) ──
+  function rankView() {
+    const box = $('#nb-rank'); if (!box) return;
+    const w = (RK_MODES.find((m) => m[0] === rkMode) || RK_MODES[1])[2];
+    const RK = recommend(N.td, N.sv, ACC, { w, term: rkTerm });
+    const p100 = (v) => Math.round(v * 100);
+    const accTxt = (a) => (a.total ? `지점 ${a.branches} · ATM ${a.atms}` : '오클랜드 지점·ATM 없음');
+    const medal = ['🥇', '🥈', '🥉'];
+    const bar = (d) => `<div class="bar" title="금리 점수 ${Math.round(d.pr)} + 접근성 점수 ${Math.round(d.pa)} = ${d.score}점"><div class="nb-tr st">${d.pr >= 0.5 ? `<i style="width:${d.pr.toFixed(1)}%;background:var(--accent)"></i>` : ''}${d.pa >= 0.5 ? `<i class="nb-hatch" style="width:${d.pa.toFixed(1)}%"></i>` : ''}</div><em>${d.score}점</em></div>`;
+    const item = (d, i, kind) => {
+      const flags = [];
+      if (kind !== 'access') flags.push(tag(d.off));
+      if (d.type === '보너스') flags.push(`<span>조건 못 지키면 ${pct(d.base)}</span>`);
+      if (d.type === '노티스') flags.push(`<span>출금 ${/90/.test(d.product) ? 90 : 32}일 전 통지</span>`);
+      if (d.pie) flags.push('<span class="nb-tag">PIE</span>');
+      if (d.min) flags.push(`<span>최소 ${nz0(d.min)}</span>`);
+      flags.push(`<span>${accTxt(d.acc)}</span>`);
+      const v = kind === 'access' ? `${d.acc.total}곳` : pct(d.rate);
+      const sub = kind === 'access' ? '' : `<small>${esc(String(d.product).replace(/ \(PIE[^)]*\)/, ''))}</small>`;
+      const b = kind === 'access'
+        ? `<div class="bar" title="지점 ${d.acc.branches} · ATM ${d.acc.atms}"><div class="nb-tr st">${d.acc.branches ? `<i style="width:${(d.acc.branches / RK.access[0].acc.total * 100).toFixed(1)}%;background:var(--accent)"></i>` : ''}${d.acc.atms ? `<i style="width:${(d.acc.atms / RK.access[0].acc.total * 100).toFixed(1)}%;background:color-mix(in srgb,var(--accent) 38%,transparent)"></i>` : ''}</div><em>${d.score}점</em></div>`
+        : bar(d);
+      return `<li class="nb-ri${i < 3 ? ' top' : ''}"><span class="k">${medal[i] || i + 1}</span><span class="n"><b>${esc(d.bank)}</b>${sub}</span><span class="v">${v}</span>${b}<span class="meta">${kind === 'access' ? '' : flags.join('')}</span></li>`;
+    };
+    const list = (rows, kind, n = 5) => `<ol>${rows.slice(0, n).map((d, i) => item(d, i, kind)).join('')}</ol>${rows.length > n ? `<details><summary>나머지 ${rows.length - n}곳 보기</summary><ol start="${n + 1}">${rows.slice(n).map((d, i) => item(d, i + n, kind)).join('')}</ol></details>` : ''}`;
+    const wtxt = (rows) => (rows[0] ? `금리 ${100 - p100(rows[0].wa)}% + 접근성 ${p100(rows[0].wa)}%` : '');
+    const top = (rows, f) => (rows[0] ? f(rows[0]) : '—');
+    const termSeg = `<div class="seg" role="group" aria-label="정기예금 기간">${[['m6', '6개월'], ['y1', '1년'], ['y2', '2년'], ['y5', '5년']].map(([k, l]) => `<button type="button" data-nbq="${k}" aria-pressed="${k === rkTerm}">${l}</button>`).join('')}</div>`;
+    const tl = (TERMS.find(([k]) => k === rkTerm) || [, ''])[1];
+    box.innerHTML = `<div class="nb-hd"><div><h2>목적별 추천 순위</h2><p class="hint">금리와 오클랜드 지점·ATM 접근성을 함께 따져 매긴 순위예요. 위쪽 버튼으로 무엇을 더 중요하게 볼지 고르면 순위가 바로 바뀌어요.</p></div>
+        <div class="seg" role="group" aria-label="무엇을 더 중요하게 볼까">${RK_MODES.map(([k, l]) => `<button type="button" data-nbr="${k}" aria-pressed="${k === rkMode}">${l}</button>`).join('')}</div></div>
+      <ul class="nb-rk-top" aria-label="추천 조합">
+        <li>💳 생활비 통장<b>${top(RK.daily, (d) => esc(d.bank))}</b><small>${top(RK.daily, (d) => `${pct(d.rate)} · ${d.acc.total}곳`)}</small></li>
+        <li>🅿️ 잠시 맡길 돈 (파킹)<b>${top(RK.park, (d) => esc(d.bank))}</b><small>${top(RK.park, (d) => `${pct(d.rate)} · ${esc(d.type)}`)}</small></li>
+        <li>🔒 ${tl} 묶어둘 돈<b>${top(RK.td, (d) => esc(d.bank))}</b><small>${top(RK.td, (d) => pct(d.rate))}</small></li>
+        <li>🏧 현금·창구 업무<b>${top(RK.access, (d) => esc(d.bank))}</b><small>${top(RK.access, (d) => `지점 ${d.acc.branches} · ATM ${d.acc.atms}`)}</small></li>
+      </ul>
+      <p class="hint"><span class="nb-key"><i style="background:var(--accent)"></i>금리 점수</span><span class="nb-key"><i class="nb-hatch"></i>접근성 점수</span>막대 길이 = 100점 만점 추천 점수. 금리 점수는 그 항목 안에서 최저 0 ~ 최고 만점, 접근성은 오클랜드 지점+ATM 수(로그 눈금, 가장 많은 은행이 만점).</p>
+      <div class="nb-rk-grid">
+        <section class="nb-rk" aria-label="생활비 통장 순위"><h3>💳 생활비·수시입출금 통장</h3><p class="sub">조건 없이 언제든 넣고 빼는 통장. 매일 쓰니 ATM·지점이 가까운 게 중요해요 · ${wtxt(RK.daily)}</p>${list(RK.daily, 'daily')}</section>
+        <section class="nb-rk" aria-label="파킹통장 순위"><h3>🅿️ 파킹통장 (잠시 맡겨 이자 받기)</h3><p class="sub">수시입출금·보너스·노티스 통장 중 은행마다 가장 좋은 상품. 금리 비중이 커요 · ${wtxt(RK.park)}</p>${list(RK.park, 'park')}</section>
+        <section class="nb-rk" aria-label="정기예금 순위"><div class="nb-hd"><div><h3>🔒 정기예금</h3><p class="sub">만기까지 묶는 돈. 접근성은 조금만 반영 · ${wtxt(RK.td)}</p></div>${termSeg}</div>${list(RK.td, 'td')}</section>
+        <section class="nb-rk" aria-label="접근성 순위"><h3>🏧 ATM·지점 접근성</h3><p class="sub">현금 인출·창구 업무가 잦다면. <span class="nb-key"><i style="background:var(--accent)"></i>지점</span><span class="nb-key"><i style="background:color-mix(in srgb,var(--accent) 38%,transparent)"></i>ATM</span></p>${list(RK.access, 'access')}</section>
+      </div>
+      <p class="hint">비은행 상품(Squirrel·Wedge)은 예금자보호가 달라 순위에서 뺐어요. 보너스 통장은 매달 조건을 지켰을 때 금리로 계산했어요. ‘비교 사이트’ 표시가 붙은 금리는 가입 전 은행 사이트에서 다시 확인하세요.</p>`;
   }
 
   // ── 금리 vs 접근성 산점도 ──
@@ -250,13 +326,21 @@
     const box = $('#nb-calc'); if (!box) return;
     if (!$('#nb-amt', box)) {
       box.innerHTML = `<h2>내 돈이면 1년 세후 이자는?</h2><p class="hint">이자소득세(RWT)는 소득 구간 세율로 떼고, PIE 상품은 최대 28%(PIR)만 떼요. 정기예금은 1년 만기, 통장은 금리가 1년 내내 같다고 가정한 대략값이에요.</p>
-        <div class="calc"><label for="nb-amt">맡길 금액 (NZ$)<input id="nb-amt" type="text" inputmode="numeric" autocomplete="off" value="${amt.toLocaleString('en-NZ')}" data-num></label>
+        <div class="calc"><label for="nb-amt">맡길 금액 (NZ$)<input id="nb-amt" type="text" inputmode="numeric" autocomplete="off" value="${amt.toLocaleString('en-NZ')}" data-num><small class="nb-amt-ko" id="nb-amt-ko"></small></label>
           <label for="nb-tax">내 세율 (연소득 기준)<select id="nb-tax">${[[10.5, '10.5% (연 $15,600 이하)'], [17.5, '17.5% (~$53,500)'], [30, '30% (~$78,100)'], [33, '33% (~$180,000)'], [39, '39% ($180,000 초과)']].map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
         <div id="nb-res"></div>`;
-      $('#nb-amt', box).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { amt = v; res(); } });
+      $('#nb-amt', box).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { amt = v; res(); amtKo(); } });
       $('#nb-tax', box).addEventListener('change', (e) => { tax = +e.target.value; res(); });
     }
-    res();
+    res(); amtKo();
+  }
+  // 큰 금액도 읽기 쉽게: 한국식 단위(만·억) + 원화 환산(환율 자료가 있을 때)
+  function amtKo() {
+    const el = $('#nb-amt-ko'); if (!el) return;
+    const u = (n) => { n = Math.round(n); if (n < 1e4) return n.toLocaleString('ko-KR'); const jo = Math.floor(n / 1e12), eok = Math.floor((n % 1e12) / 1e8), man = Math.floor((n % 1e8) / 1e4);
+      return [jo && `${jo.toLocaleString('ko-KR')}조`, eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`].filter(Boolean).join(' '); };
+    const fx = root.__FX && root.__FX.pairs && root.__FX.pairs.KRW && root.__FX.pairs.KRW.last;
+    el.textContent = amt > 0 ? `NZ$ ${u(amt)}${fx ? ` · 약 ${u(amt * fx)} 원` : ''}` : '';
   }
   function res() {
     const L = afterTax(N.td, N.sv, amt, tax).slice(0, 8), mxv = L.length ? L[0].net : 1;
@@ -275,11 +359,13 @@
   function render() {
     if (!N) return;
     ACC = access(N.loc); SC = score(N.td, N.sv, ACC); BEST = best(N.td, N.sv, ACC);
-    hero(); trade(); maps(); bars(); curve(); tables(); calc(); notes(); drawn = true;
+    hero(); rankView(); trade(); maps(); bars(); curve(); tables(); calc(); notes(); drawn = true;
   }
   document.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-nbt]'); if (t) { tradeKey = t.dataset.nbt; trade(); return; }
     const c = e.target.closest && e.target.closest('[data-nbc]'); if (c) { curveBank = c.dataset.nbc; curve(); return; }
+    const m = e.target.closest && e.target.closest('[data-nbr]'); if (m) { rkMode = m.dataset.nbr; rankView(); return; }
+    const q = e.target.closest && e.target.closest('[data-nbq]'); if (q) { rkTerm = q.dataset.nbq; rankView(); return; }
     const j = e.target.closest && e.target.closest('.nb-jump a'); if (j) { e.preventDefault(); document.querySelector(j.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   function load() {

@@ -40,4 +40,23 @@ for (const x of J.td.filter((r) => r.off)) {
 for (const x of J.sv.filter((r) => r.off)) assert.ok(J.sources[x.off.src] && x.src.includes(x.off.src), x.id);
 const STS = ['ok', 'na', 'blocked'];
 for (const o of J.official || []) { assert.ok(STS.includes(o.st), o.bank); if (o.st === 'ok') assert.ok(J.td.some((r) => r.bank === o.bank && r.off), `${o.bank} ok 인데 off 없음`); }
+// 추천 우선순위
+{
+  const acc2 = [{ bank: 'Big', branches: 30, atms: 60, total: 90 }, { bank: 'Small', branches: 1, atms: 0, total: 1 }];
+  const sv2 = [{ id: 'a', provider: 'Big', product: 'Call', type: '수시입출금', rate: 1.0, bank: true }, { id: 'b', provider: 'Small', product: 'Call', type: '수시입출금', rate: 2.5, bank: true },
+    { id: 'c', provider: 'Small', product: 'Notice', type: '노티스', rate: 3.2, bank: true }, { id: 'z', provider: 'Fund', product: 'X', type: '비은행', rate: 9, bank: false }];
+  const td2 = [{ bank: 'Big', y1: 4.0, min: 5000 }, { bank: 'Small', y1: 4.1, min: 1000 }];
+  const near = B.recommend(td2, sv2, acc2, { w: 0.7 }), far = B.recommend(td2, sv2, acc2, { w: 0.15 });
+  assert.strictEqual(near.daily[0].bank, 'Big', '가까운 은행 우선이면 생활비 통장은 지점 많은 은행');
+  assert.strictEqual(far.daily[0].bank, 'Small', '금리 우선이면 금리 높은 은행');
+  assert.strictEqual(far.park.length, 2, '파킹은 은행마다 하나, 비은행 제외');
+  assert.ok(!far.park.some((d) => d.bank === 'Fund'));
+  assert.strictEqual(far.park.find((d) => d.bank === 'Small').product, 'Notice');
+  assert.strictEqual(far.td[0].bank, 'Small');
+  assert.ok(near.daily[0].wa > near.park[0].wa && near.park[0].wa > near.td[0].wa, '접근성 비중: 생활비 > 파킹 > 정기예금');
+  for (const k of ['daily', 'park', 'td']) for (const d of near[k]) assert.ok(d.score >= 0 && d.score <= 100 && Math.abs(d.pr + d.pa - d.score) <= 0.51, k);
+  assert.deepStrictEqual(near.access.map((d) => d.bank), ['Big', 'Small']);
+  const real = B.recommend(J.td, J.sv, B.access(J.loc), {});
+  assert.ok(real.daily.length >= 3 && real.park.length >= 5 && real.td.length >= 5 && real.access.length >= 5);
+}
 console.log('nzbanks ok');
