@@ -53,7 +53,7 @@
   function afterTax(td, sv, amt, taxPct) {
     const tax = taxPct / 100, pir = Math.min(tax, 0.28), items = [];
     td.forEach((r) => { if (r.y1 != null && !(r.min > amt)) items.push({ name: `${r.bank} 1년 정기예금`, bank: r.bank, kind: '정기예금', rate: r.y1, t: tax }); });
-    sv.forEach((r) => { if (r.rate != null) items.push({ name: `${r.provider} ${r.product}`, bank: r.provider, kind: r.type, pie: r.pie, bonus: r.type === '보너스', rate: r.rate, t: r.pie ? pir : tax }); });
+    sv.forEach((r) => { if (r.rate != null) items.push({ name: `${r.provider} ${r.product}`, bank: r.provider, kind: r.type, pie: r.pie, bonus: r.type === '보너스', rate: r.rate, t: r.pie ? pir : tax, wd: r.wd || null }); });
     items.forEach((d) => { d.net = (amt * d.rate / 100) * (1 - d.t); });
     return items.sort((a, b) => b.net - a.net);
   }
@@ -76,10 +76,13 @@
       const seen = new Set(); return out.filter((d) => (seen.has(d.bank) ? false : seen.add(d.bank)));
     };
     const banks = sv.filter((r) => r.bank && r.rate != null);
-    const svItem = (r) => ({ bank: r.provider, product: r.product, type: r.type, rate: r.rate, base: r.base ?? null, cond: r.cond, pie: !!r.pie, off: isOff(r) });
+    const svItem = (r) => ({ bank: r.provider, product: r.product, type: r.type, rate: r.rate, base: r.base ?? null, cond: r.cond, pie: !!r.pie, off: isOff(r), wd: r.wd || null });
+    // 무료 출금이 월 몇 회로 제한된 통장(초과 시 수수료)은 매일 쓰는 생활비 통장에서 뺌
+    const limited = (d) => !!(d.wd && d.wd.k === 'fee');
     const cl = (v) => Math.max(0, Math.min(0.95, v));
     return {
-      daily: rank(banks.filter((r) => r.type === '수시입출금').map(svItem), cl(w * RK_MULT.daily)),
+      daily: rank(banks.filter((r) => r.type === '수시입출금').map(svItem).filter((d) => !limited(d)), cl(w * RK_MULT.daily)),
+      dailyOut: banks.filter((r) => r.type === '수시입출금').map(svItem).filter(limited),
       park: rank(banks.map(svItem), cl(w * RK_MULT.park)),
       td: rank(td.filter((r) => r[term] != null).map((r) => ({ bank: r.bank, product: `${(TERMS.find(([k]) => k === term) || [, term])[1]} 정기예금`, rate: r[term], min: r.min, off: isOff(r, term) })), cl(w * RK_MULT.td)),
       access: acc.filter((a) => a.total > 0).map((a) => ({ bank: a.bank, acc: A(a.bank), score: Math.round(A(a.bank).s * 100) })),
@@ -100,6 +103,10 @@
   const fitW = (box, max) => Math.max(330, Math.min(max, (box.clientWidth || max) - 32));
   const OFF = '<span class="nb-off" title="은행 공식 페이지에서 확인">✓ 공식</span>', CMP = '<span class="nb-cmp" title="비교 사이트 값">비교 사이트</span>';
   const tag = (o) => (o == null ? '' : o ? OFF : CMP);
+  // 출금 조건 표시: ⚠️ 무료 출금 횟수 제한(초과 수수료) · 🎯 출금 횟수가 보너스 조건 · ⏳ 통지 후 출금 · 🔓 제한 없음 · ❔ 확인 필요
+  const WD_IC = { fee: '⚠️', bonus: '🎯', notice: '⏳', free: '🔓', chk: '❔' };
+  const wdTag = (w, long) => (w ? `<span class="nb-wd ${w.k}" title="${esc(w.d || w.t)}">${WD_IC[w.k] || ''} ${esc(w.t)}${long && w.d ? `<small>${esc(w.d)}</small>` : ''}</span>` : '');
+  const WD_KEY = '<span class="nb-wdkey">출금: ⚠️ 무료 횟수 제한(넘으면 수수료) · 🎯 출금하면 보너스에 영향 · ⏳ 미리 통지 · 🔓 횟수 제한 없음</span>';
   const MET = { savings: '통장 최고(조건 포함)', call: '수시입출금', notice: '노티스', y1: '정기예금 1년', y5: '정기예금 5년' };
 
   const offBanks = () => (N.official || []).filter((o) => o.st === 'ok').map((o) => o.bank.replace(' Bank', '')).join('·');
@@ -137,8 +144,9 @@
     const item = (d, i, kind) => {
       const flags = [];
       if (kind !== 'access') flags.push(tag(d.off));
+      if (d.wd) flags.push(wdTag(d.wd));
       if (d.type === '보너스') flags.push(`<span>조건 못 지키면 ${pct(d.base)}</span>`);
-      if (d.type === '노티스') flags.push(`<span>출금 ${/90/.test(d.product) ? 90 : 32}일 전 통지</span>`);
+      if (d.type === '노티스' && !d.wd) flags.push(`<span>출금 ${/90/.test(d.product) ? 90 : 32}일 전 통지</span>`);
       if (d.pie) flags.push('<span class="nb-tag">PIE</span>');
       if (d.min) flags.push(`<span>최소 ${nz0(d.min)}</span>`);
       flags.push(`<span>${accTxt(d.acc)}</span>`);
@@ -163,8 +171,9 @@
         <li>🏧 현금·창구 업무<b>${top(RK.access, (d) => esc(d.bank))}</b><small>${top(RK.access, (d) => `지점 ${d.acc.branches} · ATM ${d.acc.atms}`)}</small></li>
       </ul>
       <p class="hint"><span class="nb-key"><i style="background:var(--accent)"></i>금리 점수</span><span class="nb-key"><i class="nb-hatch"></i>접근성 점수</span>막대 길이 = 100점 만점 추천 점수. 금리 점수는 그 항목 안에서 최저 0 ~ 최고 만점, 접근성은 오클랜드 지점+ATM 수(로그 눈금, 가장 많은 은행이 만점).</p>
+      <p class="hint">${WD_KEY}</p>
       <div class="nb-rk-grid">
-        <section class="nb-rk" aria-label="생활비 통장 순위"><h3>💳 생활비·수시입출금 통장</h3><p class="sub">조건 없이 언제든 넣고 빼는 통장. 매일 쓰니 ATM·지점이 가까운 게 중요해요 · ${wtxt(RK.daily)}</p>${list(RK.daily, 'daily')}</section>
+        <section class="nb-rk" aria-label="생활비 통장 순위"><h3>💳 생활비·수시입출금 통장</h3><p class="sub">조건 없이 언제든 넣고 빼는 통장. 매일 쓰니 ATM·지점이 가까운 게 중요해요 · ${wtxt(RK.daily)}</p>${list(RK.daily, 'daily')}${RK.dailyOut.length ? `<p class="nb-out">⚠️ 순위에서 뺌: ${RK.dailyOut.map((d) => `<b>${esc(d.bank)} ${esc(d.product)}</b>(${pct(d.rate)}) — ${esc(d.wd.t)}`).join(', ')}. 자주 꺼내 쓰면 수수료가 붙어 생활비 통장으로는 맞지 않고, 파킹통장 순위에는 있어요.</p>` : ''}</section>
         <section class="nb-rk" aria-label="파킹통장 순위"><h3>🅿️ 파킹통장 (잠시 맡겨 이자 받기)</h3><p class="sub">수시입출금·보너스·노티스 통장 중 은행마다 가장 좋은 상품. 금리 비중이 커요 · ${wtxt(RK.park)}</p>${list(RK.park, 'park')}</section>
         <section class="nb-rk" aria-label="정기예금 순위"><div class="nb-hd"><div><h3>🔒 정기예금</h3><p class="sub">만기까지 묶는 돈. 접근성은 조금만 반영 · ${wtxt(RK.td)}</p></div>${termSeg}</div>${list(RK.td, 'td')}</section>
         <section class="nb-rk" aria-label="접근성 순위"><h3>🏧 ATM·지점 접근성</h3><p class="sub">현금 인출·창구 업무가 잦다면. <span class="nb-key"><i style="background:var(--accent)"></i>지점</span><span class="nb-key"><i style="background:color-mix(in srgb,var(--accent) 38%,transparent)"></i>ATM</span></p>${list(RK.access, 'access')}</section>
@@ -261,7 +270,7 @@
     const smax = Math.max(...N.sv.map((r) => r.rate));
     const types = TYPES.map(([type, sub]) => {
       const rows = N.sv.filter((r) => r.type === type).sort((a, b) => b.rate - a.rate); if (!rows.length) return '';
-      return `<div class="nb-grp"><h3>${type} <small>${sub}</small></h3>${rows.map((r) => `<div class="nb-row"><span class="n">${esc(r.provider)}<small>${esc(r.product.replace(/ \(PIE[^)]*\)/, ''))}${r.pie ? ' <em class="nb-tag">PIE</em>' : ''}</small></span>
+      return `<div class="nb-grp"><h3>${type} <small>${sub}</small></h3>${rows.map((r) => `<div class="nb-row"><span class="n">${esc(r.provider)}<small>${esc(r.product.replace(/ \(PIE[^)]*\)/, ''))}${r.pie ? ' <em class="nb-tag">PIE</em>' : ''}${r.wd && r.wd.k !== 'free' && r.wd.k !== 'notice' ? ` ${WD_IC[r.wd.k]}` : ''}</small></span>
         <div class="nb-tr" title="${esc(r.cond)}"><i style="width:${(r.rate / smax * 100).toFixed(1)}%;background:${r.bank ? 'var(--accent)' : 'var(--muted)'}"></i>${r.base != null ? `<u style="left:calc(${(r.base / smax * 100).toFixed(1)}% - 1px)" title="기본 금리 ${pct(r.base)}"></u>` : ''}</div><span class="v">${pct(r.rate)}</span></div>`).join('')}</div>`;
     }).join('');
     box.innerHTML = `<div class="nb-two"><div><h2>은행별 오클랜드 지점·ATM 수</h2><p class="hint">진한 막대 = 지점, 옅은 막대 = 따로 있는 ATM</p><div class="nb-grp">${acc}</div></div>
@@ -312,13 +321,13 @@
     const score = SC.map((r) => `<tr><td>${esc(r.bank)}</td>${cols.map(([c]) => { const v = r[c]; return `<td class="r num${v != null && v === ext[c][1] ? ' nb-best' : ''}"${heat(v, ...ext[c])}>${v == null ? '–' : c === 'branches' || c === 'atms' ? v : pct(v)}</td>`; }).join('')}</tr>`).join('');
     const tx = Object.fromEntries(TERMS.map(([k]) => { const v = N.td.map((r) => r[k]).filter((x) => x != null); return [k, [Math.min(...v), Math.max(...v)]]; }));
     const td = N.td.map((r) => `<tr><td>${esc(r.bank)} <small>${esc(r.group)}</small></td>${TERMS.map(([k]) => `<td class="r num${r[k] != null && r[k] === tx[k][1] ? ' nb-best' : ''}"${heat(r[k], ...tx[k])}>${r[k] != null && isOff(r, k) ? '<i class="nb-ck" title="공식 페이지 확인">✓</i>' : ''}${pct(r[k])}</td>`).join('')}<td class="r num">${nz0(r.min)}</td><td>${srcA(r.src)}</td></tr>`).join('');
-    const sv = N.sv.slice().sort((a, b) => b.rate - a.rate).map((r) => `<tr><td>${esc(r.provider)}</td><td style="white-space:normal;min-width:140px">${esc(r.product)}</td><td>${esc(r.type)}</td><td class="r num">${pct(r.rate)}</td><td class="r num">${pct(r.base)}</td><td style="white-space:normal;min-width:180px"><small>${esc(r.cond)}</small></td><td>${tag(isOff(r))}</td><td>${srcA(r.src)}</td></tr>`).join('');
+    const sv = N.sv.slice().sort((a, b) => b.rate - a.rate).map((r) => `<tr><td>${esc(r.provider)}</td><td style="white-space:normal;min-width:140px">${esc(r.product)}</td><td>${esc(r.type)}</td><td class="r num">${pct(r.rate)}</td><td class="r num">${pct(r.base)}</td><td style="white-space:normal;min-width:180px"><small>${esc(r.cond)}</small></td><td style="white-space:normal;min-width:170px">${r.wd ? wdTag(r.wd, 1) : '<small>확인 안 됨</small>'}</td><td>${tag(isOff(r))}</td><td>${srcA(r.src)}</td></tr>`).join('');
     const os = { ok: '✓ 공식 확인', na: '⚠️ 금리 안 보임', blocked: '⛔ 자동 접속 차단' };
     const chips = (N.official || []).map((o) => `<li class="nb-st ${o.st}" title="${esc(o.why)}"><b>${esc(o.bank)}</b> ${os[o.st] || ''}<small>${esc(o.why)}</small></li>`).join('');
     box.innerHTML = `<h2>은행 한눈에 비교</h2>${chips ? `<details class="vt" open><summary>금리 근거: 은행 공식 페이지 확인 현황 (${(N.official || []).filter((o) => o.st === 'ok').length}/${(N.official || []).length})</summary><ul class="nb-sts">${chips}</ul><p class="hint">공식 확인이 안 된 은행은 비교 사이트 값이에요. 매주 공식 페이지를 다시 읽어요.</p></details>` : ''}<p class="hint">색이 진할수록 그 열에서 좋은 값, 굵게 = 1위. 지점·ATM은 오클랜드 기준, 금리는 그 은행 상품 중 최고.</p>
       <div class="tbl"><table><thead><tr><th>은행</th>${cols.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>${score}</tbody></table></div>
       <details class="vt"><summary>은행별 정기예금 금리표 (기간 전체)</summary><div class="tbl"><table><thead><tr><th>은행</th>${TERMS.map(([, l]) => `<th class="r">${l}</th>`).join('')}<th class="r">최소 금액</th><th>출처</th></tr></thead><tbody>${td}</tbody></table></div><p class="hint"><i class="nb-ck">✓</i> = 은행 공식 페이지에서 확인한 값, 표시 없는 칸은 비교 사이트 값. 중소형 은행은 6개월·1년·2년만 확인했어요.</p></details>
-      <details class="vt"><summary>통장 상품 전체 (${N.sv.length})</summary><div class="tbl"><table><thead><tr><th>은행·회사</th><th>상품</th><th>유형</th><th class="r">최고</th><th class="r">기본</th><th>조건</th><th>근거</th><th>출처</th></tr></thead><tbody>${sv}</tbody></table></div></details>`;
+      <details class="vt"><summary>통장 상품 전체 (${N.sv.length}) · 출금 조건 포함</summary><p class="hint">${WD_KEY}</p><div class="tbl"><table><thead><tr><th>은행·회사</th><th>상품</th><th>유형</th><th class="r">최고</th><th class="r">기본</th><th>조건</th><th>출금</th><th>근거</th><th>출처</th></tr></thead><tbody>${sv}</tbody></table></div></details>`;
   }
 
   // ── 세후 이자 계산기 ──
@@ -345,7 +354,7 @@
   function res() {
     const L = afterTax(N.td, N.sv, amt, tax).slice(0, 8), mxv = L.length ? L[0].net : 1;
     const near = (b) => { const r = ACC.find((x) => x.bank === b); return r ? `지점 ${r.branches}·ATM ${r.atms}` : '오클랜드 지점 없음'; };
-    $('#nb-res').innerHTML = L.length ? `<div class="nb-grp">${L.map((d, i) => `<div class="nb-row r3"><span class="n">${i === 0 ? '🥇 ' : ''}${esc(d.name)}<small>${pct(d.rate)} · ${esc(d.kind)}${d.pie ? ` · PIE 세율 ${(d.t * 100).toFixed(1)}%` : ''}${d.bonus ? ' · 조건 충족 시' : ''} · ${near(d.bank)}</small></span>
+    $('#nb-res').innerHTML = L.length ? `<div class="nb-grp">${L.map((d, i) => `<div class="nb-row r3"><span class="n">${i === 0 ? '🥇 ' : ''}${esc(d.name)}<small>${pct(d.rate)} · ${esc(d.kind)}${d.pie ? ` · PIE 세율 ${(d.t * 100).toFixed(1)}%` : ''}${d.bonus ? ' · 조건 충족 시' : ''} · ${near(d.bank)}${d.wd && (d.wd.k === 'fee' || d.wd.k === 'bonus') ? ` · ${WD_IC[d.wd.k]} ${esc(d.wd.t)}` : ''}</small></span>
         <div class="nb-tr"><i style="width:${(d.net / mxv * 100).toFixed(1)}%;background:${i === 0 ? 'var(--accent)' : 'color-mix(in srgb,var(--accent) 45%,transparent)'}"></i></div><span class="v"><b>${nz0(d.net)}</b></span></div>`).join('')}</div>
       <p class="hint">1위와 8위 차이 ${nz0(L[0].net - L[L.length - 1].net)}/년. 비은행 상품(Squirrel·Wedge)은 예금자보호 대상인지 따로 확인하세요.</p>` : '<p class="hint">금액을 넣어 주세요.</p>';
   }

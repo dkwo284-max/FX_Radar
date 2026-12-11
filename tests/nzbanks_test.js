@@ -59,4 +59,16 @@ for (const o of J.official || []) { assert.ok(STS.includes(o.st), o.bank); if (o
   const real = B.recommend(J.td, J.sv, B.access(J.loc), {});
   assert.ok(real.daily.length >= 3 && real.park.length >= 5 && real.td.length >= 5 && real.access.length >= 5);
 }
+// 출금 조건
+{
+  const sv3 = [{ id: 'r', provider: 'Big', product: 'Rapid', type: '수시입출금', rate: 2.2, bank: true, wd: { k: 'fee', free: 1, t: '무료 월 1회' } },
+    { id: 'c', provider: 'Small', product: 'Call', type: '수시입출금', rate: 1.9, bank: true, wd: { k: 'free', t: '무제한' } }];
+  const acc3 = [{ bank: 'Big', branches: 30, atms: 60, total: 90 }, { bank: 'Small', branches: 1, atms: 0, total: 1 }];
+  const rk = B.recommend([], sv3, acc3, { w: 0.4 });
+  assert.deepStrictEqual(rk.daily.map((d) => d.bank), ['Small'], '무료 출금 횟수 제한 통장은 생활비 순위에서 빠짐');
+  assert.strictEqual(rk.dailyOut[0].bank, 'Big');
+  assert.ok(rk.park.some((d) => d.bank === 'Big' && d.wd.k === 'fee'), '파킹 순위에는 남음');
+  for (const x of J.sv.filter((r) => r.wd)) { assert.ok(['fee', 'bonus', 'notice', 'free', 'chk'].includes(x.wd.k) && x.wd.t && J.sources[x.wd.src] && x.src.includes(x.wd.src), x.id); if (x.wd.k === 'fee') assert.ok(x.wd.free >= 0, x.id); }
+  assert.strictEqual(J.sv.find((r) => r.id === 'bnz-rapid').wd.k, 'fee');
+}
 console.log('nzbanks ok');

@@ -240,6 +240,13 @@
     "asof": "2026-12-12",
     "src": 13,
     "eff": "2026-10-01"
+   },
+   "wd": {
+    "k": "free",
+    "t": "자동 출금 무제한 무료",
+    "d": "창구 직원 처리 출금은 건당 $3",
+    "src": 13,
+    "off": true
    }
   },
   {
@@ -262,6 +269,15 @@
     "asof": "2026-12-12",
     "src": 13,
     "eff": "2026-10-01"
+   },
+   "wd": {
+    "k": "fee",
+    "free": 1,
+    "t": "무료 출금 월 1회, 2회 이상이면 그달 $5",
+    "d": "출금이 한 번이라도 있으면 그달 보너스(프리미엄) 금리 없음",
+    "bonus0": 0,
+    "src": 13,
+    "off": true
    }
   },
   {
@@ -276,9 +292,17 @@
    "bank": true,
    "cond": "그달 출금을 제한해야 보너스",
    "src": [
-    3
+    3,
+    20
    ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "wd": {
+    "k": "bonus",
+    "t": "보너스: 매달 1일 출금 1회까지만",
+    "d": "1일의 1회를 넘거나 다른 날 출금하면 그달 보너스 없음(2025.12.1부터)",
+    "src": 20,
+    "off": false
+   }
   },
   {
    "id": "bnz-rapid",
@@ -294,13 +318,22 @@
    "src": [
     10,
     3,
-    4
+    4,
+    14
    ],
    "asof": "2026-12-02",
    "off": {
     "asof": "2026-12-12",
     "src": 10,
     "eff": "2026-10-01"
+   },
+   "wd": {
+    "k": "fee",
+    "free": 1,
+    "t": "무료 출금 월 1회, 이후 건당 $3",
+    "d": "다른 BNZ 계좌로 옮겨도 출금으로 셈(정기예금·Term PIE로 옮기는 건 제외)",
+    "src": 14,
+    "off": true
    }
   },
   {
@@ -315,9 +348,17 @@
    "bank": true,
    "cond": "매달 조건 충족 시 최고 금리",
    "src": [
-    3
+    3,
+    21
    ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "wd": {
+    "k": "chk",
+    "t": "출금 횟수 제한 표기 없음",
+    "d": "잔액이 전달보다 $20 늘어야 보너스. ATM 현금 인출·자동이체·카드 연결 불가",
+    "src": 21,
+    "off": false
+   }
   },
   {
    "id": "westpac-notice32",
@@ -331,9 +372,17 @@
    "bank": true,
    "cond": "출금 32일 전 통지",
    "src": [
-    2
+    2,
+    22
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "wd": {
+    "k": "notice",
+    "t": "출금 32일 전 통지",
+    "d": "통지 기간 안 출금은 조기 출금 정책 적용",
+    "src": 22,
+    "off": false
+   }
   },
   {
    "id": "kiwi-call",
@@ -347,9 +396,17 @@
    "bank": true,
    "cond": "조건 없음 (다른 출처 2.00%)",
    "src": [
-    3
+    3,
+    17
    ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "wd": {
+    "k": "free",
+    "t": "출금 무제한 무료 (지정 Kiwibank 계좌로)",
+    "d": "온라인 관리 시 계좌·거래 수수료 없음",
+    "src": 17,
+    "off": true
+   }
   },
   {
    "id": "kiwi-notice32",
@@ -363,9 +420,17 @@
    "bank": true,
    "cond": "출금 32일 전 통지",
    "src": [
-    3
+    3,
+    18
    ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "wd": {
+    "k": "notice",
+    "t": "출금 32일 전 통지",
+    "d": "",
+    "src": 18,
+    "off": false
+   }
   },
   {
    "id": "kiwi-notice90",
@@ -380,9 +445,17 @@
    "cond": "출금 90일 전 통지",
    "src": [
     3,
-    4
+    4,
+    18
    ],
-   "asof": "2026-12"
+   "asof": "2026-12",
+   "wd": {
+    "k": "notice",
+    "t": "출금 90일 전 통지",
+    "d": "",
+    "src": 18,
+    "off": false
+   }
   },
   {
    "id": "heartland-digital",
@@ -397,13 +470,21 @@
    "cond": "조건 없음 (앱 전용)",
    "src": [
     11,
-    2
+    2,
+    15
    ],
    "asof": "2026-12-10",
    "off": {
     "asof": "2026-12-12",
     "src": 11,
     "eff": "2026-12-12"
+   },
+   "wd": {
+    "k": "free",
+    "t": "출금 무제한 (지정 계좌 1곳으로)",
+    "d": "지정한 계좌 1곳으로만 출금",
+    "src": 15,
+    "off": true
    }
   },
   {
@@ -419,13 +500,21 @@
    "cond": "출금 32일 전 통지",
    "src": [
     11,
-    2
+    2,
+    16
    ],
    "asof": "2026-12-10",
    "off": {
     "asof": "2026-12-12",
     "src": 11,
     "eff": "2026-12-12"
+   },
+   "wd": {
+    "k": "notice",
+    "t": "출금 32일 전 통지",
+    "d": "통지 후 지정 계좌 1곳으로 출금, 횟수 제한 없음",
+    "src": 16,
+    "off": true
    }
   },
   {
@@ -442,13 +531,21 @@
    "src": [
     11,
     2,
-    4
+    4,
+    16
    ],
    "asof": "2026-12-10",
    "off": {
     "asof": "2026-12-12",
     "src": 11,
     "eff": "2026-12-12"
+   },
+   "wd": {
+    "k": "notice",
+    "t": "출금 90일 전 통지",
+    "d": "통지 후 지정 계좌 1곳으로 출금, 횟수 제한 없음",
+    "src": 16,
+    "off": true
    }
   },
   {
@@ -464,9 +561,17 @@
    "cond": "매달 조건(잔액 증가 등) 충족 시 보너스 1.95%p",
    "src": [
     4,
-    2
+    2,
+    23
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "wd": {
+    "k": "chk",
+    "t": "출금 횟수 제한 표기 없음 (확인 필요)",
+    "d": "월 잔액이 $50 늘어야 보너스. 출금 전 60일 통지 문구가 함께 보여 가입 전 약관 확인",
+    "src": 23,
+    "off": false
+   }
   },
   {
    "id": "coop-step",
@@ -474,15 +579,27 @@
    "product": "Step Saver",
    "type": "보너스",
    "rate": 2.4,
-   "base": null,
+   "base": 0.6,
    "notice": null,
    "pie": false,
    "bank": true,
    "cond": "조건 충족 시 최고 금리",
    "src": [
-    2
+    2,
+    19
    ],
-   "asof": "2026-12-10"
+   "asof": "2026-12-10",
+   "wd": {
+    "k": "bonus",
+    "t": "보너스: 출금 월 1회까지",
+    "d": "2회 이상 출금하거나 잔액이 안 늘면 기본 0.60%만",
+    "src": 19,
+    "off": true
+   },
+   "off": {
+    "asof": "2026-12-12",
+    "src": 19
+   }
   },
   {
    "id": "tsb-web",
@@ -496,9 +613,17 @@
    "bank": true,
    "cond": "조건 없음",
    "src": [
-    6
+    6,
+    25
    ],
-   "asof": "2026-12-04"
+   "asof": "2026-12-04",
+   "wd": {
+    "k": "chk",
+    "t": "창구 출금 건당 $3",
+    "d": "온라인 출금 횟수 제한은 공식 안내에서 확인 못 함",
+    "src": 25,
+    "off": false
+   }
   },
   {
    "id": "revolut",
@@ -512,9 +637,17 @@
    "bank": true,
    "cond": "Ultra 요금제는 최대 3%. 신규 가입자 4개월 3.5% (2027.2.3까지 가입)",
    "src": [
-    2
+    2,
+    24
    ],
-   "asof": "2026-12-07"
+   "asof": "2026-12-07",
+   "wd": {
+    "k": "free",
+    "t": "출금 무제한 무료",
+    "d": "ATM 현금 인출 한도는 요금제별로 따로 있음",
+    "src": 24,
+    "off": false
+   }
   },
   {
    "id": "squirrel",
@@ -3526,12 +3659,61 @@
   {
    "t": "ANZ — Bank account rates (공식)",
    "u": "https://www.anz.co.nz/rates-fees-agreements/personal-accounts/"
+  },
+  {
+   "t": "BNZ — Rapid Save (공식, 출금 수수료)",
+   "u": "https://www.bnz.co.nz/personal-banking/everyday-banking/rapid-save"
+  },
+  {
+   "t": "Heartland — Digital Saver (공식)",
+   "u": "https://www.heartland.co.nz/savings-and-deposits/digital-saver"
+  },
+  {
+   "t": "Heartland — Notice Saver (공식)",
+   "u": "https://www.heartland.co.nz/savings-and-deposits/notice-saver"
+  },
+  {
+   "t": "Kiwibank — Online Call (공식)",
+   "u": "https://www.kiwibank.co.nz/personal-banking/investments/online-call"
+  },
+  {
+   "t": "Kiwibank — Notice Saver (공식)",
+   "u": "https://kiwibank.co.nz/personal-banking/investments/notice-saver"
+  },
+  {
+   "t": "Co-operative Bank — Step Saver (공식)",
+   "u": "https://www.co-operativebank.co.nz/everyday-banking/savings/step-saver"
+  },
+  {
+   "t": "ASB — Savings Plus Monthly (공식)",
+   "u": "https://www.asb.co.nz/bank-accounts/savings-plus.html"
+  },
+  {
+   "t": "Westpac — Bonus Saver (공식)",
+   "u": "https://www.westpac.co.nz/bank-accounts/savings/westpac-bonus-saver/"
+  },
+  {
+   "t": "Westpac — Notice Saver (공식)",
+   "u": "https://www.westpac.co.nz/investment-kiwisaver/notice-saver/"
+  },
+  {
+   "t": "Rabobank — PremiumSaver (공식)",
+   "u": "https://www.rabobank.co.nz/premiumsaver/"
+  },
+  {
+   "t": "Revolut NZ — Instant Access Savings (공식)",
+   "u": "https://revolut.com/en-NZ/instant-access-savings"
+  },
+  {
+   "t": "TSB — WebSaver (공식)",
+   "u": "https://tsb.co.nz/accounts/websaver"
   }
  ],
  "notes": [
   "은행 공식 페이지에서 직접 읽은 금리에는 ‘공식’ 표시를 달았어요(ANZ·BNZ·Heartland·SBS). ASB·Westpac·TSB·Rabobank는 은행 사이트가 자동 접속을 막고, Kiwibank는 페이지에 ‘금리 확인 불가’로만 나오며, Co-operative Bank는 내용이 읽히지 않아 비교 사이트 값을 그대로 썼어요. 가입 전 은행 사이트에서 확인하세요.",
   "SBS는 공식 페이지 기준 6개월 3.60%·9개월 3.70%·1년 4.05%(최소 $1,000, 상환형 지분 투자)로 고쳤어요. 비교 사이트의 1년 4.50%는 공식 값과 달랐어요. SBS 2년 금리는 공식 페이지에 없어 비교 사이트 값이에요.",
   "지점·ATM 수는 OpenStreetMap(자원봉사 지도)에 등록된 오클랜드 광역 위치라 상가·주유소 안 ATM이 많이 빠져 실제보다 적어요. 은행끼리 비교용으로 보세요. 은행 이름이 없는 ATM은 뺐어요.",
+  "출금 조건(통장 표의 ‘출금’ 칸)은 2026-12-12 은행 공식 페이지 기준이에요. BNZ Rapid Save·ANZ Serious Saver처럼 무료 출금이 월 1회인 통장은 생활비 통장 순위에서 빼고 파킹통장 순위에만 넣었어요. Squirrel·Wedge는 확인하지 않았어요.",
   "Rabobank 1곳은 농업 금융 사무소일 수 있어요. Rabobank·Heartland는 앱 위주라 현금은 다른 은행 ATM(수수료 가능)을 써야 해요.",
   "보너스 통장은 그달 조건(출금 제한·매달 입금·잔액 증가 등)을 못 지키면 기본 금리만 받아요. 노티스 통장은 32·90일 전에 출금을 알려야 해요.",
   "은행 예금은 예금자보호제도(DCS)로 1인·금융사당 NZ$100,000까지 보호돼요(2025년 7월부터). Squirrel·Wedge 같은 비은행 상품은 따로 확인하세요."
@@ -3586,7 +3768,8 @@
   {
    "bank": "Co-operative Bank",
    "st": "na",
-   "why": "페이지 내용이 읽히지 않음"
+   "why": "Step Saver 통장만 공식 확인, 정기예금은 페이지 내용이 안 읽힘"
   }
- ]
+ ],
+ "wd_checked": "2026-12-12"
 }
