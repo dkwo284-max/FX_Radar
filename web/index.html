@@ -271,7 +271,7 @@ td.nb-best{font-weight:700}
 .nb-go{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:12px;padding:10px 14px;background:var(--mid-bg);border:0}
 .nb-go>span:first-child{font-size:22px}.nb-go>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.nb-go small{font-size:12px;color:var(--muted)}.nb-go>span:last-child{font-size:22px;color:var(--muted)}
 .nb-link{padding:6px}
-#nb-hero,#nb-rank,#nb-trade,#nb-maps,#nb-curve,#nb-calc,#kb-panel{scroll-margin-top:12px}
+#nb-hero,#nb-rank,#nb-trade,#nb-maps,#nb-curve,#nb-calc,#nb-usd,#kb-panel{scroll-margin-top:12px}
 .nb-row.r3 .v{min-width:0}
 @media (max-width:640px){.nb-row.r3{grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"n v" "b b";row-gap:4px}.nb-row.r3 .n{grid-area:n}.nb-row.r3 .nb-tr{grid-area:b}.nb-row.r3 .v{grid-area:v;align-self:start}}
 input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
@@ -308,6 +308,15 @@ input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .nb-st{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px}
 .nb-st small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .nb-st.ok{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+/* USD 외화예금 (nb-u*) */
+.nb-uh{font-size:14.5px;margin:16px 0 2px}.nb-uh small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.nb-two .nb-uh{margin-top:12px}
+.nb-ukey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin:2px 0}.nb-ukey .nb-key{margin-right:0}
+.nb-ukey .nb-key i{width:18px;height:3px;border-radius:2px}.nb-ukey .nb-key i.d{background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 8px)}
+.nb-ukey .nb-key i.rg{height:10px;background:color-mix(in srgb,var(--muted) 32%,transparent)}.nb-ukey .nb-key i.dot{width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.nb-uq{font-style:normal;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 4px;margin-left:2px}
+.nb-unz{display:block;font-size:11px;color:var(--muted);font-weight:400}
+#nb-usd .nb-kpis{margin-top:8px}
 </style>
 </head>
 <body>
@@ -420,6 +429,7 @@ input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
   <section class="panel" data-tab="bank" id="nb-curve"></section>
   <section class="panel" data-tab="bank" id="nb-tbl"></section>
   <section class="panel" data-tab="bank" id="nb-calc"></section>
+  <section class="panel" data-tab="bank" id="nb-usd" aria-label="USD 외화예금"></section>
   <section class="panel" data-tab="bank" id="kb-panel">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
       <h2>🇰🇷 한국 은행 비교 <span class="hint">원화 → NZD 환전·보관·송금</span></h2>

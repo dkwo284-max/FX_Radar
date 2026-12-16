@@ -3,10 +3,10 @@
 //       node scripts/official_rates.js --apply  → 파일에 반영(공식으로 확인한 칸은 off 에 기록)
 // Claude 세션(은행 사이트가 허용된 네트워크)에서 돌립니다. 은행이 자동 접속을 막으면(403) 그 은행은 건너뜁니다.
 // ASB·Westpac·TSB·Rabobank 는 자동 접속을 막아요. Kiwibank 는 공식 페이지가 쓰는 금리 API(rates.kiwibank.co.nz)를 읽어요(그 호스트가 허용돼야 함).
+// USD 외화예금(usd.rows): ANZ 외화 금리 페이지(통장·정기예금 USD 열), BNZ 외화통장 페이지(USD 구간·월 수수료), Kiwibank API(FCA USD 구간)를 읽어요.
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
 
 const FILE = path.join(__dirname, '..', 'web', 'data', 'nz-banks.json');
 const TERM = { m3: ['90 days', '3 months'], m6: ['180 days', '6 months'], m9: ['270 days', '9 months'], y1: ['1 year', '12 months'], y2: ['2 years'], y3: ['3 years'], y5: ['5 years'] };
@@ -22,7 +22,10 @@ const SITES = [
   // Kiwibank: 공식 페이지의 금리 칸이 이 API 값으로 채워짐. 이름(name)으로 개인 상품만 고름(사업자용 BB·Business 제외)
   { bank: 'Kiwibank', page: 'https://www.kiwibank.co.nz/personal-banking/investments/term-deposits/', api: 'https://rates.kiwibank.co.nz/api/v1/rates?page_size=1000', title: 'Kiwibank — 공식 금리 API (kiwibank.co.nz 금리 칸의 원본)',
     apiTd: { m3: /^Term Deposit 90 days \$1,000 \+ \(active\)$/, m6: /^Term Deposit 6 months \$1,000 \+ \(active\)$/, m9: /^Term Deposit 9 months \$1,000\+ \(active\)$/, y1: /^Term Deposit 1 year \$1,000 \+ \(active\)$/, y2: /^Term Deposit 2 year \$1,000 \+ \(active\)$/, y3: /^Term Deposit 3 year \$1,000 \+ \(active\)$/, y5: /^Term Deposit 5 year \$1,000 \+ \(active\)$/ },
-    apiSv: { 'kiwi-call': /^Online Call base rate \(active\)$/, 'kiwi-notice32': /^Notice Saver 32 days .*\(active\)$/, 'kiwi-notice90': /^Notice Saver 90 days .*\(active\)$/ } },
+    apiSv: { 'kiwi-call': /^Online Call base rate \(active\)$/, 'kiwi-notice32': /^Notice Saver 32 days .*\(active\)$/, 'kiwi-notice90': /^Notice Saver 90 days .*\(active\)$/ }, apiUsd: true },
+  // USD 외화예금
+  { bank: 'ANZ', url: 'https://www.anz.co.nz/rates-fees-agreements/foreign-exchange-international/', title: 'ANZ — 외화통장·외화 정기예금 금리 (공식)', usd: 'anz', date: /current from\s+\w+,?\s+(\d{1,2}\s+\w+\s+\d{4})/ },
+  { bank: 'BNZ', url: 'https://www.bnz.co.nz/personal-banking/international/foreign-currency-accounts', title: 'BNZ — Foreign Currency Accounts 금리·수수료 (공식)', usd: 'bnz', date: /indicative interest rates as at:[^,|]*,\s*(\d{1,2} \w+ \d{4})/ },
 ];
 
 const flat = (t) => t.replace(/[ \t]*\n\s*/g, ' | ');
@@ -46,9 +49,47 @@ function parseTerms(t, site) {
   }
   return out;
 }
-const isoDate = (d) => { if (!d) return null; if (/^\d{4}-/.test(d)) return d; const t = Date.parse(`${d} UTC`); return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10); };
+const isoDate = (d) => { if (!d) return null; d = String(d).replace(/\s+/g, ' '); if (/^\d{4}-/.test(d)) return d; const t = Date.parse(`${d} UTC`); return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10); };
 
-(async () => {
+// ── USD 외화예금 읽기 (flat 텍스트 또는 API 행 → usd.rows 에 넣을 값). 못 읽은 칸은 빼고 돌려줌 ──
+const USD_TD = { d30: '30 days', d60: '60 days', d90: '90 days', d180: '180 days', d365: '365 days' };
+// ANZ: 통화 열 머리(USD AUD GBP …) 다음 줄마다 통화 수만큼 값이 나옴 → USD 열 위치로 읽음
+function usdAnz(text) {
+  const tk = text.split(' | ').map((s) => s.trim()).filter(Boolean), out = {};
+  const cols = (h) => { const i = tk.indexOf(h); if (i < 0) return null; const cur = []; let j = i + 1; while (/^[A-Z]{3}$/.test(tk[j] || '')) cur.push(tk[j++]); const k = cur.indexOf('USD'); return k < 0 ? null : { j, k }; };
+  const cell = (c, label) => { const i = tk.indexOf(label, c.j); return i < 0 ? null : tk[i + 1 + c.k]; };
+  const num = (s) => { const m = s && s.match(/^([\d.]+)% p\.a\.?$/); return m ? +m[1] : null; };
+  const a = cols('Foreign currency accounts');
+  if (a) { const v = num(cell(a, 'On call')); if (v != null) out.call = v; }
+  const t = cols('Foreign currency term deposits');
+  if (t) {
+    const m = (cell(t, 'Minimum deposit') || '').match(/^USD ([\d,]+)$/); if (m) out.tdMin = +m[1].replace(/,/g, '');
+    const td = {}; for (const [k, l] of Object.entries(USD_TD)) { const v = num(cell(t, l)); if (v != null) td[k] = v; }
+    if (Object.keys(td).length === Object.keys(USD_TD).length) out.td = td;
+  }
+  return out;
+}
+// BNZ: "USD 10,000 10,000 to 19,999 | 1.94% 20,000 to … | 500,000 plus | 1.94%" 구간 표 + "United States USD 6.50 65,000" 수수료 표
+function usdBnz(text) {
+  const out = {}, row = text.match(/\|\s*USD\s+([\d,]+)\s+(\d[\d,]* (?:to|plus).+?)\|\s*[A-Z]{3}\s+[\d,]+\s+\d/);
+  if (row) {
+    const tiers = [...row[2].matchAll(/([\d,]+) (?:to [\d,]+|plus)\s*\|\s*([\d.]+)%/g)].map((m) => [+m[1].replace(/,/g, ''), +m[2]]);
+    if (tiers.length) { out.tiers = tiers; out.min = +row[1].replace(/,/g, ''); out.call = Math.max(...tiers.map((x) => x[1])); }
+  }
+  const fee = text.match(/United States\s+USD\s+([\d.]+)\s+([\d,]+)/);
+  if (fee) { out.fee = +fee[1]; out.waive = +fee[2].replace(/,/g, ''); }
+  return out;
+}
+// Kiwibank API: product_code FCA · property1 USD 행(잔액 구간별)
+function usdKiwi(rows) {
+  const r = (rows || []).filter((x) => x.product_code === 'FCA' && x.property1 === 'USD' && x.enabled !== false && /\(active\)/.test(x.name || '') && x.rate != null);
+  if (!r.length) return {};
+  const tiers = r.map((x) => [Math.round(+x.balance_from || 0), +(+x.rate).toFixed(2)]).sort((a, b) => a[0] - b[0]), pos = tiers.find((x) => x[1] > 0);
+  return { call: Math.max(...tiers.map((x) => x[1])), tiers, min: pos ? pos[0] : null };
+}
+
+async function main() {
+  const { chromium } = require('playwright');
   const apply = process.argv.includes('--apply');
   const J = JSON.parse(fs.readFileSync(FILE, 'utf8'));
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
@@ -57,6 +98,14 @@ const isoDate = (d) => { if (!d) return null; if (/^\d{4}-/.test(d)) return d; c
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Pacific/Auckland' });
   const srcIdx = (title, url) => { let i = J.sources.findIndex((s) => s.u === url); if (i < 0) { J.sources.push({ t: title, u: url }); i = J.sources.length - 1; } return i; };
   const changes = [];
+  let usdTouched = false;
+  const setUsd = (bank, got, si, asof) => {
+    const row = J.usd && J.usd.rows.find((r) => r.bank === bank);
+    if (!row || !Object.keys(got).length) { console.log(`  · ${bank} USD 못 읽음`); return; }
+    console.log(`✓ ${bank} USD (${asof || today}) ${JSON.stringify(got)}`);
+    for (const [k, v] of Object.entries(got)) { const a = JSON.stringify(row[k]), b = JSON.stringify(v); if (a !== b) changes.push(`${bank} USD ${k}: ${a ?? '—'} → ${b}`); }
+    if (apply) { Object.assign(row, got); row.st = 'ok'; row.asof = asof || today; row.off = { asof: today, src: si }; if (!row.src.includes(si)) row.src.unshift(si); usdTouched = true; }
+  };
   for (const site of SITES) {
     if (site.api) {
       let rows = null;
@@ -86,6 +135,10 @@ const isoDate = (d) => { if (!d) return null; if (/^\d{4}-/.test(d)) return d; c
         if (row2.rate !== rate) changes.push(`${id}: ${row2.rate} → ${rate}`);
         if (apply) { row2.rate = rate; row2.off = { asof: today, src: si }; if (!row2.src.includes(si)) row2.src.unshift(si); }
       }
+      if (site.apiUsd) {
+        const up = rows.filter((x) => x.product_code === 'FCA' && x.property1 === 'USD').map((x) => String(x.updated_at || '').slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop();
+        setUsd(site.bank, usdKiwi(rows), si, up);
+      }
       continue;
     }
     const page = await ctx.newPage();
@@ -99,6 +152,7 @@ const isoDate = (d) => { if (!d) return null; if (/^\d{4}-/.test(d)) return d; c
     await page.close();
     const dm = site.date ? text.match(site.date) : null, asof = isoDate(dm && dm[1]) || today;
     const si = srcIdx(site.title, site.url);
+    if (site.usd) { setUsd(site.bank, site.usd === 'anz' ? usdAnz(text) : usdBnz(text), si, dm ? asof : null); continue; }
     if (site.after || site.sbs) {
       const got = parseTerms(text, site), row = J.td.find((r) => r.bank === site.bank);
       console.log(`✓ ${site.bank} 정기예금 (${asof}) ${JSON.stringify(got)}`);
@@ -123,5 +177,7 @@ const isoDate = (d) => { if (!d) return null; if (/^\d{4}-/.test(d)) return d; c
   }
   await browser.close();
   console.log(changes.length ? `\n바뀐 값:\n- ${changes.join('\n- ')}` : '\n바뀐 값 없음');
-  if (apply) { J.official_checked = today; fs.writeFileSync(FILE, JSON.stringify(J, null, 1) + '\n'); console.log(`반영: ${FILE}`); }
-})();
+  if (apply) { J.official_checked = today; if (usdTouched) J.usd.checked = today; fs.writeFileSync(FILE, JSON.stringify(J, null, 1) + '\n'); console.log(`반영: ${FILE}`); }
+}
+if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { usdAnz, usdBnz, usdKiwi, flat };

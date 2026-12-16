@@ -88,7 +88,39 @@
       access: acc.filter((a) => a.total > 0).map((a) => ({ bank: a.bank, acc: A(a.bank), score: Math.round(A(a.bank).s * 100) })),
     };
   }
-  const api = { access, score, best, afterTax, isOff, recommend, TERMS };
+  // ── USD 외화예금 (data/nz-banks.json 의 usd) ──
+  const UTERMS = [['d30', '30일'], ['d60', '60일'], ['d90', '90일'], ['d180', '180일'], ['d365', '1년']];
+  /** USD 를 1년 맡길 때 세후 이자(수수료 뺌). 통장은 금리가 1년 내내 같다고 가정, 정기예금은 1년 만기.
+   *  통장 최소 잔액 미만이면 이자 0(월 수수료는 그대로), 정기예금 최소 미만이면 가입 못 함(can:false). */
+  function usdYear(rows, amt, taxPct) {
+    const t = taxPct / 100, out = [];
+    for (const r of rows || []) {
+      if (r.call != null) {
+        const below = r.min != null && amt < r.min, gross = below ? 0 : (amt * r.call) / 100;
+        const fee = r.fee ? (r.waive != null && amt > r.waive ? 0 : r.fee * 12) : 0;
+        out.push({ bank: r.bank, kind: 'call', rate: r.call, st: r.st, min: r.min, minT: !!r.minT, below, can: true, gross, tax: gross * t, fee, waived: !!r.fee && !fee, net: gross * (1 - t) - fee });
+      }
+      if (r.td && r.td.d365 != null) {
+        const can = !(r.tdMin != null && amt < r.tdMin), gross = can ? (amt * r.td.d365) / 100 : 0;
+        out.push({ bank: r.bank, kind: 'td', rate: r.td.d365, st: r.st, min: r.tdMin, below: !can, can, gross, tax: gross * t, fee: 0, net: gross * (1 - t) });
+      }
+    }
+    return out.sort((a, b) => b.can - a.can || b.net - a.net);
+  }
+  /** USD 를 1년 들고 있었을 때 환율만의 손익(NZD 기준 %). usd[i] = 1 NZD 당 USD. 구간 끝날마다 365일 전(그날 또는 직전 고시일)과 비교 */
+  function fxHold(d, usd, days = 365) {
+    const T = (d || []).map((s) => Date.parse(s)), out = [];
+    let s = 0;
+    for (let i = 0; i < T.length; i++) {
+      const lim = T[i] - days * 864e5; if (!(T[0] <= lim)) continue;
+      while (s + 1 < i && T[s + 1] <= lim) s++;
+      if (usd[s] > 0 && usd[i] > 0) out.push({ from: d[s], to: d[i], r: (usd[s] / usd[i] - 1) * 100 });
+    }
+    if (!out.length) return null;
+    const v = out.map((x) => x.r);
+    return { n: out.length, last: out[out.length - 1], lo: Math.min(...v), hi: Math.max(...v), first: out[0] };
+  }
+  const api = { access, score, best, afterTax, isOff, recommend, TERMS, UTERMS, usdYear, fxHold };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FXNzBanks = api;
 
@@ -99,6 +131,7 @@
   const nz0 = (v) => `NZ$${Math.round(v).toLocaleString('en-NZ')}`;
   const srcA = (ids) => (ids || []).filter((i) => N.sources[i]).map((i) => `<a href="${esc(N.sources[i].u)}" target="_blank" rel="noopener">[${i + 1}]</a>`).join(' ');
   let N = null, ACC = [], SC = [], BEST = {}, tradeKey = 'savings', curveBank = null, amt = 50000, tax = 33, drawn = false, rkMode = 'bal', rkTerm = 'y1';
+  const TAXES = [[10.5, '10.5% (연 $15,600 이하)'], [17.5, '17.5% (~$53,500)'], [30, '30% (~$78,100)'], [33, '33% (~$180,000)'], [39, '39% ($180,000 초과)']];
   const RK_MODES = [['rate', '금리 우선', 0.15], ['bal', '균형', 0.4], ['near', '가까운 은행 우선', 0.7]];
   const fitW = (box, max) => Math.max(330, Math.min(max, (box.clientWidth || max) - 32));
   const OFF = '<span class="nb-off" title="은행 공식 페이지에서 확인">✓ 공식</span>', CMP = '<span class="nb-cmp" title="비교 사이트 값">비교 사이트</span>';
@@ -116,7 +149,7 @@
     const tile = (k, label, v, sub, acc) => `<div class="nb-k${acc ? ' acc' : ''}"><span>${label}</span><b>${v}</b><small>${esc(sub)}${acc ? '' : ` ${tag(t(k).off)}`}</small></div>`;
     const lowAcc = SC.filter((r) => r.total <= 3 && r.savings != null).sort((a, b) => b.savings - a.savings).slice(0, 2).map((r) => r.bank);
     $('#nb-hero').innerHTML = `<div class="nb-top"><h2>🇳🇿 뉴질랜드 은행 금리 · 오클랜드 접근성</h2>
-        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-rank">추천 순위</a><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#kb-panel">🇰🇷 한국 은행</a></nav></div>
+        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-rank">추천 순위</a><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#nb-usd">💵 USD 예금</a><a href="#kb-panel">🇰🇷 한국 은행</a></nav></div>
       <p class="nb-lead">가장 높은 금리는 <b>${esc(t('td60').who)} 5년 정기예금 ${pct(t('td60').value)}</b>, 바로 꺼낼 수 있는 은행 통장은 <b>${esc(t('call').who)} ${esc(t('call').what)} ${pct(t('call').value)}</b>예요.
         오클랜드에서 지점·ATM이 가장 많은 은행은 <b>${esc(t('access').who)}(${t('access').value}곳)</b>${lowAcc.length ? `인데, 금리가 높은 ${esc(lowAcc.join('·'))}는 오클랜드 지점이 거의 없어요` : ''}.</p>
       <div class="nb-kpis">
@@ -336,10 +369,10 @@
     if (!$('#nb-amt', box)) {
       box.innerHTML = `<h2>내 돈이면 1년 세후 이자는?</h2><p class="hint">이자소득세(RWT)는 소득 구간 세율로 떼고, PIE 상품은 최대 28%(PIR)만 떼요. 정기예금은 1년 만기, 통장은 금리가 1년 내내 같다고 가정한 대략값이에요.</p>
         <div class="calc"><label for="nb-amt">맡길 금액 (NZ$)<input id="nb-amt" type="text" inputmode="numeric" autocomplete="off" value="${amt.toLocaleString('en-NZ')}" data-num><small class="nb-amt-ko" id="nb-amt-ko"></small></label>
-          <label for="nb-tax">내 세율 (연소득 기준)<select id="nb-tax">${[[10.5, '10.5% (연 $15,600 이하)'], [17.5, '17.5% (~$53,500)'], [30, '30% (~$78,100)'], [33, '33% (~$180,000)'], [39, '39% ($180,000 초과)']].map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+          <label for="nb-tax">내 세율 (연소득 기준)<select id="nb-tax">${TAXES.map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
         <div id="nb-res"></div>`;
       $('#nb-amt', box).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { amt = v; res(); amtKo(); } });
-      $('#nb-tax', box).addEventListener('change', (e) => { tax = +e.target.value; res(); });
+      $('#nb-tax', box).addEventListener('change', (e) => { tax = +e.target.value; res(); const o = $('#nb-utax'); if (o) { o.value = String(tax); usdRes(); } });
     }
     res(); amtKo();
   }
@@ -359,6 +392,140 @@
       <p class="hint">1위와 8위 차이 ${nz0(L[0].net - L[L.length - 1].net)}/년. 비은행 상품(Squirrel·Wedge)은 예금자보호 대상인지 따로 확인하세요.</p>` : '<p class="hint">금액을 넣어 주세요.</p>';
   }
 
+  // ── 💵 USD 외화예금: 은행별 외화통장 금리 · 기간별 USD vs NZD · 환율 효과 · 계산기 · 표 ──
+  let uamt = 20000;
+  const usdN = (v) => Math.round(v).toLocaleString('en-NZ');
+  const fxUsd = () => (root.__FX && root.__FX.pairs && root.__FX.pairs.USD && root.__FX.pairs.USD.last) || null;
+  const sgn = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;
+  const UQ = '<span class="nb-cmp" title="은행 사이트가 자동 접속을 막아 검색 결과로만 확인">검색 결과 · 확인 필요</span>';
+  const uTag = (r) => (r.st === 'ok' ? OFF : r.st === 'srch' ? UQ : '<span class="nb-cmp">금리 확인 못 함</span>');
+  const uFee = (r) => (r.fee ? `월 수수료 USD ${r.fee.toFixed(2)}${r.waive ? `(평균 잔액 ${usdN(r.waive)} 넘으면 환급)` : ''}` : '');
+  const uCond = (r) => [r.min ? `USD ${usdN(r.min)} 이상` : '', r.fee ? `월 수수료 USD ${r.fee.toFixed(2)}` : ''].filter(Boolean).join(' · ');
+  const uMemo = (r) => [r.min ? `이자: USD ${usdN(r.min)} 이상` : r.minT || '', r.open ? `개설 USD ${usdN(r.open)}부터` : '', uFee(r) || r.feeT || '', r.pay || '', r.need || '', r.call === 0 && r.noInt ? r.noInt : ''].filter(Boolean).join(' · ');
+  function usd() {
+    const box = $('#nb-usd'), U = N && N.usd; if (!box) return;
+    if (!U || !Array.isArray(U.rows) || !U.rows.length) { box.hidden = true; return; }
+    box.hidden = false;
+    if (!$('.nb-umain', box)) box.innerHTML = '<div class="nb-umain"></div><div class="nb-ucalc"></div><div class="nb-utbl"></div>';
+    const rows = U.rows, ok = rows.filter((r) => r.st === 'ok' && r.call > 0).sort((a, b) => b.call - a.call);
+    const tdB = rows.filter((r) => r.td && r.td.d365 != null).sort((a, b) => b.td.d365 - a.td.d365)[0];
+    const zero = rows.filter((r) => r.call === 0).map((r) => r.bank), srch = rows.filter((r) => r.st === 'srch' && r.call != null);
+    const nz1 = BEST.td12 || {}, S = root.__FX && root.__FX.series, FX = S && S.USD ? fxHold(S.d, S.USD) : null;
+    let lead = '';
+    if (ok.length) lead += `공식 확인된 외화통장(수시) 금리는 ${ok.map((r) => `<b>${esc(r.bank)} ${pct(r.call)}</b>${uCond(r) ? `(${esc(uCond(r))})` : ''}`).join(', ')}${tdB ? '이고, ' : '예요. '}`;
+    if (tdB) lead += `1년 묶는 <b>${esc(tdB.bank)} 외화 정기예금은 ${pct(tdB.td.d365)}</b>${tdB.tdMin ? `(USD ${usdN(tdB.tdMin)}부터)` : ''}예요. `;
+    if (zero.length) lead += `${esc(zero.join('·'))} 외화계좌는 이자가 없어요. `;
+    if (srch.length) lead += `${srch.map((r) => `${esc(r.bank)}는 검색 결과 ${pct(r.call)}`).join(', ')}인데 공식 확인은 못 했어요.`;
+    const tile = (label, v, sub, t) => `<div class="nb-k"><span>${label}</span><b>${v}</b><small>${esc(sub)}${t ? ` ${t}` : ''}</small></div>`;
+    const tiles = [
+      ok[0] ? tile('외화통장(수시) 최고', pct(ok[0].call), `${ok[0].bank}${uCond(ok[0]) ? ` · ${uCond(ok[0])}` : ''}`, OFF) : '',
+      tdB ? tile('외화 정기예금 1년', pct(tdB.td.d365), `${tdB.bank}${tdB.tdMin ? ` · USD ${usdN(tdB.tdMin)}부터` : ''}`, tdB.st === 'ok' ? OFF : UQ) : '',
+      nz1.value != null ? tile('비교: NZD 정기예금 1년 최고', pct(nz1.value), nz1.who, tag(nz1.off)) : '',
+      FX ? tile('비교: 환율만의 지난 1년', sgn(FX.last.r), `USD로 들고 있었다면 NZD 기준 (${FX.last.from.slice(0, 7).replace('-', '.')}→${FX.last.to.slice(0, 7).replace('-', '.')})`) : '',
+    ].join('');
+    const cmax = Math.max(...rows.map((r) => r.call || 0), 0.5);
+    const ord = { ok: 0, srch: 1, na: 2 };
+    const bars = rows.slice().sort((a, b) => (ord[a.st] ?? 3) - (ord[b.st] ?? 3) || (b.call ?? -1) - (a.call ?? -1)).map((r) => {
+      const w = r.call > 0 ? (r.call / cmax) * 100 : 0, sub = r.call == null ? '공개 금리 확인 못 함' : r.call === 0 ? r.noInt || '이자 없음' : uCond(r) || (r.minT ? '최소 잔액 조건 있을 수 있음' : '');
+      const mark = r.st === 'ok' ? ' <i class="nb-ck" title="은행 공식 페이지에서 확인">✓</i>' : r.st === 'srch' ? ' <i class="nb-uq" title="검색 결과 — 공식 확인 못 함">?</i>' : '';
+      return `<div class="nb-row"><span class="n">${esc(r.bank)}<small>${esc(sub)}</small></span><div class="nb-tr" title="${esc(`${r.bank} 외화통장 ${r.call == null ? '금리 확인 못 함' : pct(r.call)}`)}">${w ? `<i class="${r.st === 'ok' ? '' : 'nb-hatch'}" style="width:${w.toFixed(1)}%;background:var(--accent)"></i>` : ''}</div><span class="v">${r.call == null ? '–' : pct(r.call)}${mark}</span></div>`;
+    }).join('');
+    const A = rows.find((r) => r.td && r.call != null);
+    $('.nb-umain', box).innerHTML = `<div class="nb-hd"><div><h2>💵 USD 외화예금 — 달러로 넣어 두면 이자는?</h2><p class="hint">뉴질랜드 은행에 미국 달러를 그대로 넣어 둘 때 받는 연 이율(세전)이에요. ${OFF} = 은행 공식 페이지에서 ${esc(U.checked)} 확인 · 매주 자동 재확인 · 가입 전 은행에 다시 확인하세요.</p></div></div>
+      <p class="nb-say">${lead}</p>
+      <div class="nb-kpis">${tiles}</div>
+      <div class="nb-two">
+        <div><h3 class="nb-uh">은행별 외화통장(수시) 금리</h3><p class="hint">막대 = 연 금리(세전). ✓ 공식 페이지 확인 은행이 먼저, 빗금·? = 검색 결과(공식 확인 못 함)</p><div class="nb-grp">${bars}</div></div>
+        ${A ? `<div><h3 class="nb-uh">기간별: USD vs NZD <small>${esc(A.bank)} 같은 은행</small></h3><p class="hint">수시 = 통장, 나머지 = 정기예금. 그래프에 대면 기간별 금리가 나와요.</p>
+          <div class="nb-ukey"><span class="nb-key"><i style="background:var(--accent)"></i>USD 외화</span><span class="nb-key"><i class="d"></i>NZD 일반</span></div><div class="nb-fig nb-ucurve"></div></div>` : ''}
+      </div>
+      ${FX && tdB ? `<h3 class="nb-uh">이자보다 환율이 더 크게 움직여요</h3>
+      <p class="hint">USD를 1년 들고 있다가 NZD로 바꿨을 때 환율만으로 생긴 손익(ECB 기준환율, 환전 수수료 제외)이에요. 최근 1년 사이에 끝난 1년 구간 ${FX.n}개가 <b>${sgn(FX.lo)} ~ ${sgn(FX.hi)}</b>로, 폭(${(FX.hi - FX.lo).toFixed(1)}%p)이 1년 이자 ${pct(tdB.td.d365)}의 ${((FX.hi - FX.lo) / tdB.td.d365).toFixed(1)}배예요.</p>
+      <div class="nb-ukey"><span class="nb-key"><i class="rg"></i>환율만의 1년 결과 범위</span><span class="nb-key"><i class="dot"></i>지난 1년</span><span class="nb-key"><i style="background:var(--accent);height:10px!important"></i>${esc(tdB.bank)} 1년 외화 정기예금 이자(세전)</span></div>
+      <div class="nb-fig nb-ufx"></div>` : ''}`;
+    if (A) usdCurve($('.nb-ucurve', box), A);
+    if (FX && tdB) usdFx($('.nb-ufx', box), FX, tdB);
+    usdCalc(box); usdRes(); usdTable(box, U);
+  }
+  // 같은 은행의 USD(외화통장 + 외화 정기예금) vs NZD(수시 통장 + 정기예금) 기간별 금리
+  function usdCurve(el, A) {
+    const nzT = N.td.find((r) => r.bank === A.bank) || {}, nzC = N.sv.filter((r) => r.provider === A.bank && r.type === '수시입출금').sort((a, b) => b.rate - a.rate)[0];
+    const X = [['call', '수시']].concat(UTERMS), U1 = { call: A.call, ...A.td }, N1 = { call: nzC ? nzC.rate : null, d90: nzT.m3, d180: nzT.m6, d365: nzT.y1 };
+    const NL = { call: nzC ? `${nzC.product} 통장` : '', d90: '3개월 정기예금', d180: '6개월 정기예금', d365: '1년 정기예금' };
+    const W = Math.max(300, Math.min(560, el.clientWidth || 520)), H = 220, L = 38, R = 74, T = 12, B = 26;
+    const vals = [...Object.values(U1), ...Object.values(N1)].filter((v) => v != null), top = Math.ceil((Math.max(...vals) + 0.25) * 2) / 2;
+    const x = (i) => L + 10 + (i / (X.length - 1)) * (W - L - R - 20), y = (v) => T + (1 - v / top) * (H - T - B);
+    let g = '';
+    for (let v = 0; v <= top + 1e-9; v += 1) g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="ax">${v}%</text>`;
+    X.forEach(([, l], i) => { g += `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="ax">${l}</text>`; });
+    const pts = (V) => X.map(([k], i) => (V[k] != null ? [x(i), y(V[k]), V[k]] : null)).filter(Boolean), line = (p) => `M${p.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join('L')}`;
+    const pu = pts(U1), pn = pts(N1);
+    const nzd = pn.length ? `${pn.length > 1 ? `<path d="${line(pn)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>` : ''}${pn.map(([a, b]) => `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="4" fill="var(--surface)" stroke="var(--muted)" stroke-width="2"/>`).join('')}` : '';
+    const us = `<path d="${line(pu)}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${pu.map(([a, b]) => `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`).join('')}`;
+    const eu = pu[pu.length - 1], en = pn.length ? pn[pn.length - 1] : null;
+    let yu = eu[1], yn = en ? en[1] : 0;
+    if (en && Math.abs(yu - yn) < 15) { const m = (yu + yn) / 2; if (yu <= yn) { yu = m - 7.5; yn = m + 7.5; } else { yn = m - 7.5; yu = m + 7.5; } }
+    const lab = `<text x="${(eu[0] + 9).toFixed(1)}" y="${(yu + 4).toFixed(1)}" class="lb on">USD ${eu[2].toFixed(2)}</text>${en ? `<text x="${(en[0] + 9).toFixed(1)}" y="${(yn + 4).toFixed(1)}" class="lb">NZD ${en[2].toFixed(2)}</text>` : ''}`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(A.bank)} USD 외화예금과 NZD 예금 기간별 금리">${g}${nzd}${us}${lab}<line class="gd" y1="${T}" y2="${H - B}" stroke="var(--ink)" opacity=".3" style="display:none"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="nb-tip" hidden></div>`;
+    const svg = $('svg', el), gd = $('.gd', el);
+    hover(svg, $('.nb-tip', el), W, (sx) => {
+      if (sx < L || sx > W - R + 12) { gd.style.display = 'none'; return null; }
+      const i = Math.max(0, Math.min(X.length - 1, Math.round(((sx - L - 10) / (W - L - R - 20)) * (X.length - 1)))), k = X[i][0];
+      gd.setAttribute('x1', x(i)); gd.setAttribute('x2', x(i)); gd.style.display = '';
+      return { x: x(i), y: T + 60, html: `<b>${X[i][1]}</b><div><span>USD ${k === 'call' ? '외화통장' : '외화 정기예금'}</span><span>${pct(U1[k])}</span></div><div><span>NZD ${esc(NL[k] || '')}</span><span>${N1[k] != null ? pct(N1[k]) : '자료 없음'}</span></div>${U1[k] != null && N1[k] != null ? `<small>USD ${U1[k] >= N1[k] ? '+' : '−'}${Math.abs(U1[k] - N1[k]).toFixed(2)}%p</small>` : ''}` };
+    });
+    svg.addEventListener('pointerleave', () => { gd.style.display = 'none'; });
+  }
+  // 환율만의 1년 결과 범위(회색 띠) · 지난 1년(점) · 1년 외화 정기예금 이자(색 막대) — 한 축(%)
+  function usdFx(el, FX, tdB) {
+    const rate = tdB.td.d365, W = Math.max(300, Math.min(960, el.clientWidth || 640)), H = 96, L = 10, R = 10, r1 = 30, r2 = 62;
+    const a = Math.floor((Math.min(FX.lo, 0) - 1) / 2) * 2, b = Math.ceil((Math.max(FX.hi, rate) + 1) / 2) * 2, x = (v) => L + ((v - a) / (b - a)) * (W - L - R), step = b - a > 16 ? 4 : 2;
+    let g = '';
+    for (let v = a; v <= b + 1e-9; v += step) g += `<line x1="${x(v).toFixed(1)}" x2="${x(v).toFixed(1)}" y1="10" y2="${H - 20}" stroke="${v === 0 ? 'var(--muted)' : 'var(--line)'}"/><text x="${x(v).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="ax">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%</text>`;
+    const lx = x(FX.last.r), anc = lx > W * 0.75 ? 'end' : lx < W * 0.25 ? 'start' : 'middle';
+    const marks = `<rect x="${x(FX.lo).toFixed(1)}" y="${r1 - 6}" width="${Math.max(2, x(FX.hi) - x(FX.lo)).toFixed(1)}" height="12" rx="4" fill="color-mix(in srgb,var(--muted) 32%,transparent)"/>
+      <text x="${(x(FX.lo) - 4).toFixed(1)}" y="${r1 + 4}" text-anchor="end" class="lb">${sgn(FX.lo)}</text>${x(FX.hi) - lx > 30 ? `<text x="${(x(FX.hi) + 4).toFixed(1)}" y="${r1 + 4}" class="lb">${sgn(FX.hi)}</text>` : ''}
+      <circle cx="${lx.toFixed(1)}" cy="${r1}" r="6" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/><text x="${lx.toFixed(1)}" y="${r1 - 11}" text-anchor="${anc}" class="lb">지난 1년 ${sgn(FX.last.r)}</text>
+      <rect x="${x(0).toFixed(1)}" y="${r2 - 6}" width="${Math.max(2, x(rate) - x(0)).toFixed(1)}" height="12" rx="4" fill="var(--accent)"/><text x="${(x(rate) + 5).toFixed(1)}" y="${r2 + 4}" class="lb on">이자 ${rate.toFixed(2)}%</text>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="USD 1년 보유 시 환율만의 결과 범위 ${sgn(FX.lo)}에서 ${sgn(FX.hi)}, 지난 1년 ${sgn(FX.last.r)}, 1년 외화 정기예금 이자 ${rate.toFixed(2)}%">${g}${marks}<rect x="0" y="0" width="${W}" height="${H - 20}" fill="transparent"/></svg><div class="nb-tip" hidden></div>`;
+    hover($('svg', el), $('.nb-tip', el), W, (sx, sy) => (sy < (r1 + r2) / 2
+      ? { x: lx, y: r1 + 40, html: `<b>USD를 1년 들고 있었다면 (환율만)</b><div><span>지난 1년 ${esc(FX.last.from)} → ${esc(FX.last.to)}</span><span>${sgn(FX.last.r)}</span></div><div><span>최근 1년 사이 끝난 ${FX.n}개 구간</span><span>${sgn(FX.lo)} ~ ${sgn(FX.hi)}</span></div><small>ECB 기준환율 · 환전 수수료 제외 · + = NZD로 바꿀 때 이득</small>` }
+      : { x: x(rate), y: r2 + 40, html: `<b>${esc(tdB.bank)} 1년 외화 정기예금</b><div><span>세전</span><span>${pct(rate)}</span></div><div><span>세후 (세율 ${tax}%)</span><span>${pct(rate * (1 - tax / 100))}</span></div>` }));
+  }
+  function usdCalc(box) {
+    const el = $('.nb-ucalc', box); if (!el || $('#nb-uamt', el)) return;
+    el.innerHTML = `<h3 class="nb-uh">내 USD를 1년 맡기면? <small>세후 · 수수료 뺌</small></h3><p class="hint">통장은 금리가 1년 내내 같다고 가정한 대략값이에요. 이자에서 고른 세율만큼 세금을 떼요.</p>
+      <div class="calc"><label for="nb-uamt">맡길 금액 (USD)<input id="nb-uamt" type="text" inputmode="numeric" autocomplete="off" value="${uamt.toLocaleString('en-NZ')}" data-num><small class="nb-amt-ko" id="nb-uamt-nz"></small></label>
+        <label for="nb-utax">내 세율 (연소득 기준)<select id="nb-utax">${TAXES.map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div id="nb-ures" aria-live="polite"></div>`;
+    $('#nb-uamt', el).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { uamt = v; usdRes(); } });
+    $('#nb-utax', el).addEventListener('change', (e) => { tax = +e.target.value; usdRes(); res(); const o = $('#nb-tax'); if (o) o.value = String(tax); });
+  }
+  function usdRes() {
+    const el = $('#nb-ures'), U = N && N.usd; if (!el || !U) return;
+    const r = fxUsd(), nz = (v) => (r ? `≈ ${v < -0.5 ? '−' : ''}NZ$${usdN(Math.abs(v) / r)}` : ''), ko = $('#nb-uamt-nz');
+    if (ko) ko.textContent = uamt > 0 && r ? `≈ NZ$ ${usdN(uamt / r)} (1 NZD = ${r} USD, ECB 기준환율)` : '';
+    if (!(uamt > 0)) { el.innerHTML = '<p class="hint">금액을 넣어 주세요.</p>'; return; }
+    const L = usdYear(U.rows, uamt, tax), can = L.filter((d) => d.can), cant = L.filter((d) => !d.can), mxv = Math.max(...can.map((d) => d.net), 1e-9);
+    const name = (d) => `${d.bank} ${d.kind === 'td' ? '1년 외화 정기예금' : '외화통장'}`;
+    const list = can.map((d, i) => {
+      const sub = [pct(d.rate), d.st === 'srch' ? '검색 결과(확인 필요)' : '', d.below ? `USD ${usdN(d.min)} 미만이라 이자 없음` : d.minT && d.gross > 0 ? '최소 잔액 조건 확인 필요' : '', d.fee ? `수수료 USD ${usdN(d.fee)}/년` : d.waived ? '월 수수료 환급(잔액 조건 충족)' : '', d.gross > 0 ? `세금 USD ${usdN(d.tax)}` : ''].filter(Boolean).join(' · ');
+      const w = d.net > 0 ? (d.net / mxv) * 100 : 0, neg = d.net < -0.5;
+      return `<div class="nb-row r3"><span class="n">${i === 0 && d.net > 0 ? '🥇 ' : ''}${esc(name(d))}<small>${esc(sub)}</small></span><div class="nb-tr">${w ? `<i class="${d.st === 'srch' ? 'nb-hatch' : ''}" style="width:${w.toFixed(1)}%;background:${i === 0 ? 'var(--accent)' : 'color-mix(in srgb,var(--accent) 45%,transparent)'}"></i>` : ''}</div><span class="v"><b${neg ? ' class="down"' : ''}>${neg ? '−' : ''}USD ${usdN(Math.abs(d.net))}</b><small class="nb-unz">${nz(d.net)}</small></span></div>`;
+    }).join('');
+    const nzA = r ? uamt / r : null, b1 = BEST.td12 || {};
+    el.innerHTML = `<div class="nb-grp">${list}</div>${cant.length ? `<p class="hint">${cant.map((d) => `${esc(name(d))}은 USD ${usdN(d.min)}부터라 이 금액으론 가입 못 해요.`).join(' ')}</p>` : ''}
+      ${nzA && b1.value != null ? `<p class="hint">참고: 같은 돈(약 NZ$${usdN(nzA)})을 NZD 1년 정기예금 최고(${esc(b1.who)} ${pct(b1.value)})에 넣으면 세후 약 <b>NZ$${usdN((nzA * b1.value) / 100 * (1 - tax / 100))}</b> — 환전 비용과 환율 변동은 빼고 계산했어요.</p>` : ''}`;
+  }
+  function usdTable(box, U) {
+    const el = $('.nb-utbl', box); if (!el) return;
+    const tdCell = (r) => (r.td ? `${UTERMS.map(([k, l]) => `${l} ${r.td[k] != null ? r.td[k].toFixed(2) : '–'}`).join(' · ')}${r.tdMin ? ` <small>(USD ${usdN(r.tdMin)}부터)</small>` : ''}` : `<small>${esc(r.tdT || '–')}</small>`);
+    const note = (r) => (r.st === 'ok' ? `${r.asof || ''} 확인` : r.st === 'srch' ? [r.eff ? `${r.eff}부터` : '', r.hist || ''].filter(Boolean).join(' · ') : r.why || '');
+    const trs = U.rows.map((r) => `<tr><td>${esc(r.bank)}</td><td class="r num">${r.call == null ? '–' : pct(r.call)}</td><td style="white-space:normal;min-width:190px"><small>${esc(uMemo(r) || '–')}</small></td><td style="white-space:normal;min-width:210px">${tdCell(r)}</td><td style="white-space:normal;min-width:170px">${uTag(r)} <small>${esc(note(r))}</small></td><td>${srcA(r.src)}</td></tr>`).join('');
+    el.innerHTML = `<details class="vt"><summary>USD 외화예금 은행별 표 (${U.rows.length}) · 조건·출처</summary><div class="tbl"><table><thead><tr><th>은행</th><th class="r">외화통장</th><th>조건</th><th>외화 정기예금 (연 %)</th><th>근거</th><th>출처</th></tr></thead><tbody>${trs}</tbody></table></div></details>
+      <ul class="pnotes">${(U.notes || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${(U.nsrc || []).length ? `<p class="hint">관련 출처: ${srcA(U.nsrc)}</p>` : ''}`;
+  }
+
   function notes() {
     const box = $('#nb-notes'); if (!box) return;
     box.innerHTML = `<h2>읽을 때 주의</h2><ul class="pnotes">${N.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
@@ -368,7 +535,7 @@
   function render() {
     if (!N) return;
     ACC = access(N.loc); SC = score(N.td, N.sv, ACC); BEST = best(N.td, N.sv, ACC);
-    hero(); rankView(); trade(); maps(); bars(); curve(); tables(); calc(); notes(); drawn = true;
+    hero(); rankView(); trade(); maps(); bars(); curve(); tables(); calc(); usd(); notes(); drawn = true;
   }
   document.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-nbt]'); if (t) { tradeKey = t.dataset.nbt; trade(); return; }
@@ -377,6 +544,7 @@
     const q = e.target.closest && e.target.closest('[data-nbq]'); if (q) { rkTerm = q.dataset.nbq; rankView(); return; }
     const j = e.target.closest && e.target.closest('.nb-jump a'); if (j) { e.preventDefault(); document.querySelector(j.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
+  if (root.addEventListener) root.addEventListener('fx:data', () => { if (drawn && N && N.usd) usd(); });
   function load() {
     if (N || !$('#nb-hero')) return;
     N = {};
