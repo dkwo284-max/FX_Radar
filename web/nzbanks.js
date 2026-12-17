@@ -306,8 +306,11 @@
       return `<div class="nb-grp"><h3>${type} <small>${sub}</small></h3>${rows.map((r) => `<div class="nb-row"><span class="n">${esc(r.provider)}<small>${esc(r.product.replace(/ \(PIE[^)]*\)/, ''))}${r.pie ? ' <em class="nb-tag">PIE</em>' : ''}${r.wd && r.wd.k !== 'free' && r.wd.k !== 'notice' ? ` ${WD_IC[r.wd.k]}` : ''}</small></span>
         <div class="nb-tr" title="${esc(r.cond)}"><i style="width:${(r.rate / smax * 100).toFixed(1)}%;background:${r.bank ? 'var(--accent)' : 'var(--muted)'}"></i>${r.base != null ? `<u style="left:calc(${(r.base / smax * 100).toFixed(1)}% - 1px)" title="기본 금리 ${pct(r.base)}"></u>` : ''}</div><span class="v">${pct(r.rate)}</span></div>`).join('')}</div>`;
     }).join('');
-    box.innerHTML = `<div class="nb-two"><div><h2>은행별 오클랜드 지점·ATM 수</h2><p class="hint">진한 막대 = 지점, 옅은 막대 = 따로 있는 ATM</p><div class="nb-grp">${acc}</div></div>
-      <div><h2>통장 유형별 금리</h2><p class="hint">막대 = 받을 수 있는 최고 금리, 검은 눈금 = 조건을 못 지켰을 때 기본 금리, 회색 = 은행이 아닌 회사</p>${types}</div></div>`;
+    const accH = `<h2>은행별 오클랜드 지점·ATM 수</h2><p class="hint">진한 막대 = 지점, 옅은 막대 = 따로 있는 ATM</p><div class="nb-grp">${acc}</div>`;
+    const typH = `<h2>통장 유형별 금리</h2><p class="hint">막대 = 받을 수 있는 최고 금리, 검은 눈금 = 조건을 못 지켰을 때 기본 금리, 회색 = 은행이 아닌 회사</p>`;
+    const ab = $('#nb-acc');   // 묶음(지점·ATM / NZD 예금)이 달라 따로 그림. 칸이 없으면 예전처럼 한 칸에 둘
+    if (ab) { ab.innerHTML = accH; box.innerHTML = `${typH}<div class="nb-tg">${types}</div>`; }
+    else box.innerHTML = `<div class="nb-two"><div>${accH}</div><div>${typH}${types}</div></div>`;
   }
 
   // ── 정기예금 기간별 곡선 (주요 은행, 하나 강조) ──
@@ -528,15 +531,35 @@
 
   function notes() {
     const box = $('#nb-notes'); if (!box) return;
-    box.innerHTML = `<h2>읽을 때 주의</h2><ul class="pnotes">${N.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    // 지점·ATM 관련 주의는 '지점·ATM' 묶음에, 나머지는 'NZD 예금' 묶음에
+    box.innerHTML = `<h2>읽을 때 주의</h2><ul class="pnotes">${N.notes.map((t) => `<li data-bg="${/OpenStreetMap|지점·ATM|사무소/.test(t) ? 'atm all' : 'nzd all'}">${esc(t)}</li>`).join('')}</ul>
       <details class="kb-src"><summary>출처 (${N.sources.length}) · ${esc(N.checked)} 확인</summary><ol>${N.sources.map((s) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ol></details>`;
   }
 
+  // 은행 탭 '요약' 묶음의 카드 칸(NZD 예금 · 달러 · 지점·ATM)
+  function cards() {
+    const put = (id, h) => { const el = document.getElementById(id); if (el) el.innerHTML = h; };
+    const t = (k) => BEST[k] || { value: null, who: '—', what: '' };
+    put('bk-c-nzd', `1년 정기예금 최고 <b>${esc(t('td12').who)} ${pct(t('td12').value)}</b> · 조건 없는 수시입출금 최고 <b>${esc(t('call').who)} ${pct(t('call').value)}</b>`);
+    const rows = (N.usd && N.usd.rows) || [], ok = rows.filter((r) => r.st === 'ok' && r.call > 0).sort((a, b) => b.call - a.call);
+    const tdB = rows.filter((r) => r.td && r.td.d365 != null).sort((a, b) => b.td.d365 - a.td.d365)[0];
+    put('bk-c-usd', [tdB ? `USD 1년 정기예금 <b>${esc(tdB.bank)} ${pct(tdB.td.d365)}</b>` : '', ok[0] ? `외화통장 <b>${esc(ok[0].bank)} ${pct(ok[0].call)}</b>${ok[0].min ? `(USD ${usdN(ok[0].min)} 이상)` : ''}` : ''].filter(Boolean).join(' · ') || 'USD 외화예금 자료 없음');
+    const lowAcc = SC.filter((r) => r.total <= 3 && r.savings != null).sort((a, b) => b.savings - a.savings).slice(0, 2).map((r) => r.bank);
+    put('bk-c-atm', `지점·ATM 최다 <b>${esc(t('access').who)} ${t('access').value ?? '–'}곳</b>${lowAcc.length ? ` · 금리 높은 ${esc(lowAcc.join('·'))}는 오클랜드 지점이 거의 없어요` : ''}`);
+  }
   function render() {
     if (!N) return;
     ACC = access(N.loc); SC = score(N.td, N.sv, ACC); BEST = best(N.td, N.sv, ACC);
-    hero(); rankView(); trade(); maps(); bars(); curve(); tables(); calc(); usd(); notes(); drawn = true;
+    hero(); rankView(); trade(); maps(); bars(); curve(); tables(); calc(); usd(); notes(); cards(); drawn = true;
   }
+  // 은행 탭 묶음을 바꾸면: 숨어 있던 동안 그린(폭을 못 잰) 그래프만 다시 그림
+  if (root.addEventListener) root.addEventListener('bank:sub', (e) => {
+    if (!drawn || !N || !N.td || document.body.dataset.view !== 'bank') return;
+    const s = e.detail;
+    if (s === 'atm' || s === 'all') trade();
+    if (s === 'nzd' || s === 'all') curve();
+    if ((s === 'usd' || s === 'all') && N.usd) usd();
+  });
   document.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-nbt]'); if (t) { tradeKey = t.dataset.nbt; trade(); return; }
     const c = e.target.closest && e.target.closest('[data-nbc]'); if (c) { curveBank = c.dataset.nbc; curve(); return; }

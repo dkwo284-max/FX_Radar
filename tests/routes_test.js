@@ -87,4 +87,29 @@ assert.ok(I.usd.rate > 0 && I.usd.rate < 10 && I.nzd.rate >= 0 && I.nzd.rate < 1
 assert.ok(R.kr.usd_spread > 0 && R.kr.usd_spread < 3 && R.nz.conv > 0 && R.nz.conv < 5 && R.kr.pref.usd >= 0 && R.kr.pref.usd <= 100);
 assert.ok(R.notes.length >= 5 && R.notes.every((n) => typeof n === 'string' && n.length > 20));
 assert.ok(!R.notes.some((n) => /−\d+% ~ \+\d+%/.test(n)), '환율 범위는 화면이 계산(고정 숫자 금지)');
+// 파킹끼리 금액 구간(parkCmp): 정기예금 빼고 언제든 꺼내는 돈끼리
+const pkp = { N, I, nav: 0, tax: 33, conv: R.nz.conv, fx: I.fx };
+const pk0 = F.parkCmp(mk, pkp), row = (pk, id) => pk.rows.find((r) => r.id === id);
+assert.deepStrictEqual(pk0.rows.map((r) => r.id), ['usd', 'usd_fx', 'nzd', 'park', 'ib_nzd']);
+const park = F.bestPark(N.sv);
+assert.ok(park && N.sv.filter((r) => r.bank && ['수시입출금', '보너스', '노티스'].includes(r.type)).every((r) => r.rate <= park.rate), '파킹 최고 = 은행 수시·보너스·노티스 중 최고');
+assert.ok(!N.sv.some((r) => !r.bank && r.rate > park.rate && r.provider === park.who), '비은행은 파킹 최고에서 뺌');
+assert.ok(F.bestCall(N.sv).rate <= park.rate);
+// 달러 이자만: 경계 = 그 금액의 NZ 은행 외화통장 최고 금리를 IBKR 실효가 넘는 곳(ibCross 와 같은 값)
+const uRow = row(pk0, 'usd'), uB = F.bestUsdBank(N.usd.rows, uRow.segs[0][0] / mk.ru, 0, 'call');
+const uX = F.ibCross(uB.rate, I, 0);
+assert.ok(uRow.segs.length === 1 && uRow.segs[0][1] === pk0.hi && near(uRow.segs[0][0] / mk.ru, uX, 1e-3), `usd 경계 ${uRow.segs[0][0] / mk.ru} vs ibCross ${uX}`);
+for (const k of [0.98, 1.02]) { const a = uRow.at(uRow.segs[0][0] * k); assert.strictEqual(a.ib > a.bank, k > 1, `경계 ${k} 양쪽`); }
+// IBKR NZD(공시 0.1%대·첫 NZ$1.5만 무이자)는 어떤 금액에서도 NZD 수시입출금보다 낮음
+assert.ok(row(pk0, 'ib_nzd').never);
+// 경계 순서: 외화통장(낮은 금리) < NZD 수시 < NZD 파킹 최고. 1년 환전 비용까지 치면 더 일찍(또는 늘)
+const from = (pk, id) => { const r = row(pk, id); return r.never ? Infinity : r.segs[0][0]; };
+assert.ok(from(pk0, 'usd') < from(pk0, 'nzd') && from(pk0, 'nzd') < from(pk0, 'park'));
+assert.ok(from(pk0, 'usd_fx') <= from(pk0, 'usd'));
+// IBKR 에 함께 둘 자산(NAV)이 있으면 깎이는 비율이 줄어 경계가 내려감
+const pkN = F.parkCmp(mk, { ...pkp, nav: 100000 });
+assert.ok(from(pkN, 'usd') < from(pk0, 'usd') && from(pkN, 'nzd') < from(pk0, 'nzd'));
+// 은행 금리가 IBKR 공시보다 높으면 '늘 은행'
+const hiSv = N.sv.map((r) => (r.id === F.bestCall(N.sv).row.id ? { ...r, rate: I.usd.rate + 1 } : r));
+assert.ok(row(F.parkCmp(mk, { ...pkp, N: { ...N, sv: hiSv } }), 'nzd').never);
 console.log('routes ok');

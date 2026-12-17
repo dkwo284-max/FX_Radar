@@ -271,7 +271,7 @@ td.nb-best{font-weight:700}
 .nb-go{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:12px;padding:10px 14px;background:var(--mid-bg);border:0}
 .nb-go>span:first-child{font-size:22px}.nb-go>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.nb-go small{font-size:12px;color:var(--muted)}.nb-go>span:last-child{font-size:22px;color:var(--muted)}
 .nb-link{padding:6px}
-#nb-hero,#nb-rank,#nb-trade,#nb-maps,#nb-curve,#nb-calc,#nb-usd,#kb-panel,#ib-panel,#rt-panel{scroll-margin-top:12px}
+#nb-hero,#nb-rank,#nb-trade,#nb-maps,#nb-curve,#nb-calc,#nb-usd,#kb-panel,#ib-panel,#rt-panel,#nb-acc,#nb-bars,#nb-tbl,#nb-notes,#bk-cards{scroll-margin-top:64px}
 .nb-row.r3 .v{min-width:0}
 @media (max-width:640px){.nb-row.r3{grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"n v" "b b";row-gap:4px}.nb-row.r3 .n{grid-area:n}.nb-row.r3 .nb-tr{grid-area:b}.nb-row.r3 .v{grid-area:v;align-self:start}}
 input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
@@ -353,6 +353,35 @@ input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .rt-b .wk.cl{border-left:0}.rt-b .wk.cr{border-right:0}.rt-b .wk.cl::before,.rt-b .wk.cr::after{width:0;height:0;top:-4px;background:none;border-top:5px solid transparent;border-bottom:5px solid transparent}.rt-b .wk.cl::before{left:-1px;border-right:7px solid color-mix(in srgb,var(--ink) 60%,transparent)}.rt-b .wk.cr::after{right:-1px;border-left:7px solid color-mix(in srgb,var(--ink) 60%,transparent)}
 .rt-cv{margin-top:2px}
 @media (max-width:640px){.rt-ctl{grid-template-columns:minmax(0,1fr)}}
+
+/* 은행 탭 하위 묶음: body[data-bk] 와 섹션 data-bg(속한 묶음 목록)로 보이기·숨기기. 스크립트 전에는 '요약'만 */
+body[data-bk="sum"] [data-bg]:not([data-bg~="sum"]),body[data-bk="nzd"] [data-bg]:not([data-bg~="nzd"]),body[data-bk="usd"] [data-bg]:not([data-bg~="usd"]),body[data-bk="send"] [data-bg]:not([data-bg~="send"]),body[data-bk="atm"] [data-bg]:not([data-bg~="atm"]),body[data-bk="all"] [data-bg]:not([data-bg~="all"]),body:not([data-bk]) [data-bg]:not([data-bg~="sum"]){display:none!important}
+body:not([data-bk="all"]) .nb-jump{display:none}
+.bk-sub{position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0 6px;margin:-8px 0 -6px;box-shadow:0 1px 0 var(--line)}
+.bk-seg{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.bk-seg::-webkit-scrollbar{display:none}
+.bk-seg button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:4px 12px;font-size:13px;white-space:nowrap}
+.bk-seg button[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+@media (max-width:560px){.bk-seg button{flex:1 0 auto;padding:4px 7px;font-size:12.5px}.bk-seg button>span{display:none}}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.bk-card{display:flex;flex-direction:column;align-items:stretch;gap:5px;text-align:left;border-radius:12px;padding:12px 14px;background:var(--mid-bg);border:1px solid transparent;font-size:13.5px;line-height:1.5;color:var(--ink)}
+.bk-card:hover{border-color:var(--line)}.bk-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bk-card .bk-h{font-weight:700;font-size:15px}.bk-card .bk-c{display:block}.bk-card .bk-c:empty{display:none}.bk-card small{color:var(--muted);font-size:12px}
+.bk-card .bk-more{margin-top:auto;align-self:flex-end;color:var(--accent);font-size:12.5px;font-weight:600}
+#nb-acc .nb-grp{max-width:640px}
+.nb-tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 28px;align-items:start}
+/* IBKR vs 은행 파킹끼리 금액 구간 띠 */
+.pk{position:relative;display:flex;flex-direction:column}
+.pk-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0 10px;border-top:1px solid var(--line)}.pk-r:first-child{border-top:0}
+.pk-n b{display:block;font-size:13.5px;font-weight:600}.pk-n small,.pk-v small{display:block;color:var(--muted);font-size:12px}
+.pk-v{text-align:right;max-width:190px}.pk-v b{display:block;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.pk-s{grid-column:1/-1;position:relative;height:12px;border-radius:3px;background:color-mix(in srgb,var(--muted) 30%,transparent);margin-top:4px}
+.pk-s i{position:absolute;top:0;bottom:0;background:var(--c-usd);border-radius:3px}
+.pk-s u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.pk-ax{position:relative;height:16px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pk-ax span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.pk-ax span.s{transform:none}.pk-ax span.e{transform:translateX(-100%)}
+.pk-hl{position:absolute;top:0;bottom:16px;width:1px;background:var(--ink);opacity:.45;pointer-events:none}
+.pk-tip{width:240px}
+.pk-key .nb-key i.ib{background:var(--c-usd)}.pk-key .nb-key i.bk{background:color-mix(in srgb,var(--muted) 30%,transparent)}.pk-key .nb-key i.tick{width:2px;height:14px;border-radius:1px;background:var(--ink)}
 </style>
 </head>
 <body>
@@ -442,7 +471,7 @@ input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
   </section>
 
   <section class="panel nb-link" data-tab="send">
-    <button type="button" data-view="bank" class="nb-go"><span>🏦</span><span><b>은행 비교는 '은행' 탭에서</b><small>한국 은행별 환전·송금 비용, USD·IBKR 경로 시나리오, 뉴질랜드 은행·IBKR 이자 비교, 오클랜드 지점·ATM</small></span><span aria-hidden="true">›</span></button>
+    <button type="button" data-view="bank" data-bsub="send" class="nb-go"><span>🏦</span><span><b>은행 비교는 '은행' 탭에서</b><small>'송금' 묶음으로 열려요: 한국 은행별 환전·송금 비용, USD·IBKR 경로 시나리오 · 위 묶음 버튼으로 NZ 예금·IBKR 이자·지점·ATM도</small></span><span aria-hidden="true">›</span></button>
   </section>
 
 
@@ -457,17 +486,28 @@ input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
   <section class="panel" data-tab="send" id="planner" aria-label="큰돈 송금 플래너"><h2>큰돈 송금 플래너</h2><p class="hint">불러오는 중…</p></section>
 
-  <section class="panel" data-tab="bank" id="nb-hero" aria-label="뉴질랜드 은행 요약"><p class="hint">불러오는 중…</p></section>
-  <section class="panel" data-tab="bank" id="nb-rank" aria-label="추천 우선순위"></section>
-  <section class="panel" data-tab="bank" id="nb-trade"></section>
-  <section class="panel" data-tab="bank" id="nb-maps"></section>
-  <section class="panel" data-tab="bank" id="nb-bars"></section>
-  <section class="panel" data-tab="bank" id="nb-curve"></section>
-  <section class="panel" data-tab="bank" id="nb-tbl"></section>
-  <section class="panel" data-tab="bank" id="nb-calc"></section>
-  <section class="panel" data-tab="bank" id="nb-usd" aria-label="USD 외화예금"></section>
-  <section class="panel" data-tab="bank" id="ib-panel" aria-label="은행 이자 vs IBKR 예치금 이자"></section>
-  <section class="panel" data-tab="bank" id="kb-panel">
+  <nav class="bk-sub" data-tab="bank" id="bk-sub" aria-label="은행 탭 묶음"></nav>
+  <section class="panel" data-tab="bank" data-bg="sum all" id="nb-hero" aria-label="뉴질랜드 은행 요약"><p class="hint">불러오는 중…</p></section>
+  <section class="panel bk-cards" data-tab="bank" data-bg="sum" id="bk-cards" aria-label="묶음별 한눈에">
+    <h2>묶음별 한눈에 <span class="hint">누르면 그 묶음만 보여요</span></h2>
+    <div class="bk-grid">
+      <button type="button" class="bk-card" data-bsub-go="nzd"><span class="bk-h"><span aria-hidden="true">🇳🇿</span> NZD 예금</span><span class="bk-c" id="bk-c-nzd">불러오는 중…</span><small>추천 순위 · 통장 유형별 금리 · 정기예금 기간별 · 세후 이자 계산</small><span class="bk-more" aria-hidden="true">보기 ›</span></button>
+      <button type="button" class="bk-card" data-bsub-go="usd"><span class="bk-h"><span aria-hidden="true">💵</span> 달러·IBKR</span><span class="bk-c" id="bk-c-usd">불러오는 중…</span><span class="bk-c" id="bk-c-ib"></span><small>NZ 은행 USD 외화예금 · IBKR 예치금 이자 · 파킹 금액 구간</small><span class="bk-more" aria-hidden="true">보기 ›</span></button>
+      <button type="button" class="bk-card" data-bsub-go="send"><span class="bk-h"><span aria-hidden="true">🇰🇷</span> 한국→NZ 송금</span><span class="bk-c" id="bk-c-send">불러오는 중…</span><small>한국 은행 환전·송금 비용 · 송금 경로 시나리오</small><span class="bk-more" aria-hidden="true">보기 ›</span></button>
+      <button type="button" class="bk-card" data-bsub-go="atm"><span class="bk-h"><span aria-hidden="true">📍</span> 지점·ATM</span><span class="bk-c" id="bk-c-atm">불러오는 중…</span><small>금리 vs 거리 · 지점·ATM 지도 · 은행별 지점·ATM 수</small><span class="bk-more" aria-hidden="true">보기 ›</span></button>
+    </div>
+  </section>
+  <section class="panel" data-tab="bank" data-bg="nzd all" id="nb-rank" aria-label="추천 우선순위"></section>
+  <section class="panel" data-tab="bank" data-bg="atm all" id="nb-trade"></section>
+  <section class="panel" data-tab="bank" data-bg="atm all" id="nb-maps"></section>
+  <section class="panel" data-tab="bank" data-bg="atm all" id="nb-acc" aria-label="은행별 오클랜드 지점·ATM 수"></section>
+  <section class="panel" data-tab="bank" data-bg="nzd all" id="nb-bars"></section>
+  <section class="panel" data-tab="bank" data-bg="nzd all" id="nb-curve"></section>
+  <section class="panel" data-tab="bank" data-bg="nzd all" id="nb-tbl"></section>
+  <section class="panel" data-tab="bank" data-bg="nzd all" id="nb-calc"></section>
+  <section class="panel" data-tab="bank" data-bg="usd all" id="nb-usd" aria-label="USD 외화예금"></section>
+  <section class="panel" data-tab="bank" data-bg="usd all" id="ib-panel" aria-label="은행 이자 vs IBKR 예치금 이자"></section>
+  <section class="panel" data-tab="bank" data-bg="send all" id="kb-panel">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
       <h2>🇰🇷 한국 은행 비교 <span class="hint">원화 → NZD 환전·보관·송금</span></h2>
       <div class="seg" role="group" aria-label="비교 종류"><button type="button" data-kb="ex" aria-pressed="true">환전·보관</button><button type="button" data-kb="rm" aria-pressed="false">송금</button></div>
@@ -478,8 +518,8 @@ input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
     <details class="kb-src kb-chg" hidden></details>
     <details class="kb-src"></details>
   </section>
-  <section class="panel" data-tab="bank" id="rt-panel" aria-label="송금 경로 시나리오"></section>
-  <section class="panel" data-tab="bank" id="nb-notes"></section>
+  <section class="panel" data-tab="bank" data-bg="send all" id="rt-panel" aria-label="송금 경로 시나리오"></section>
+  <section class="panel" data-tab="bank" data-bg="nzd atm all" id="nb-notes"></section>
 
   <section class="panel" data-tab="log" id="lg-panel" hidden>
     <h2>지난 신호 성적표</h2>
@@ -747,7 +787,8 @@ function cbBox(h){
     <div class="hint" style="margin-top:6px">예상치가 없는 회의는 가이던스 방향만 반영(0.25%p × 40%). 시장 기대(선물)가 아니라 공식 발표·보도 기준이라 실제 결정과 다를 수 있어요.</div></div>`;
 }
 function setView(v,push){
-  view=VIEWS.some((x)=>x[0]===v)?v:'today';
+  const v0=String(v||'').split('/')[0];   // #bank/usd 처럼 하위 묶음이 붙어도 탭은 앞부분으로
+  view=VIEWS.some((x)=>x[0]===v0)?v0:'today';
   document.body.dataset.view=view;
   $('#tabs').innerHTML=VIEWS.map(([k,l,i])=>`<button type="button" data-view="${k}" ${k===view?'aria-current="page"':''}><span aria-hidden="true">${i}</span>${l}</button>`).join('');
   if(push){try{history.replaceState(null,'','#'+view)}catch(e){}window.scrollTo(0,0)}
@@ -960,6 +1001,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 <script src="limit.js"></script>
 <script src="planner.js"></script>
 <script src="remit.js"></script>
+<script src="banksub.js"></script>
 <script src="krbanks.js"></script>
 <script src="nzbanks.js"></script>
 <script src="routes.js"></script>
