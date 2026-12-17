@@ -473,7 +473,7 @@
       <h3 class="nb-uh">언제든 꺼내는 돈(파킹)끼리: 얼마부터 IBKR이 나을까 <small>정기예금 빼고 · 원화 금액(로그 눈금) · 오른쪽 숫자 = IBKR이 나아지는 금액</small></h3>
       <div class="nb-ukey rt-key pk-key"><span class="nb-key"><i class="ib"></i>IBKR이 더 많음</span><span class="nb-key"><i class="bk"></i>은행이 더 많음</span><span class="nb-key"><i class="tick"></i>지금 금액 ${esc(won(st.amt))}</span></div>
       ${parkHtml(pk, mk)}
-      <p class="hint">IBKR 금리는 공식 페이지를 검색 결과로 확인한 값(${esc(I.usd.asof)})이고, NZ 은행 USD→NZD 환전 비용은 추정이에요. 이자는 같은 세율이라 세전 금리로 비교했어요(1년 환전 비교만 세후). 'IBKR에 함께 둘 주식'을 넣으면 IBKR 쪽 금액 기준이 내려가요.</p>
+      <p class="hint">IBKR 금리는 공식 페이지를 검색 결과로 확인한 값(${esc(I.usd.asof)})이고, NZ 은행 USD→NZD 환전 비용은 추정이에요. 이자는 같은 세율이라 세전 금리로 비교했어요(1년 환전 비교만 세후). 한국에서 보내는 비용은 빼고 달러가 이미 그곳에 있다고 본 비교예요. 보내는 비용까지는 '송금' 묶음의 송금 경로 시나리오에서 보세요. 'IBKR에 함께 둘 주식'을 넣으면 IBKR 쪽 금액 기준이 내려가요.</p>
       <h3 class="nb-uh">${esc(won(st.amt))}을 1년 둘 때 <small>실효 연이율 · 세후 이자(세율 ${st.tax}%) · 높은 순</small></h3>
       <div class="nb-ukey rt-key"><span class="nb-key"><i class="n"></i>NZD로 보관</span><span class="nb-key"><i class="u"></i>USD로 보관(환율 위험)</span><span class="nb-key"><i class="u rt-hz"></i>빗금 = 공식 페이지를 직접 확인 못 한 값</span></div>
       <div class="nb-grp">${bars}</div>
