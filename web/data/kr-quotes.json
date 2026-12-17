@@ -1,10 +1,10 @@
 {
  "asOf": "2026-12-17",
- "fetchedAt": "2026-12-17T00:34:03+00:00",
+ "fetchedAt": "2026-12-17T01:23:07+00:00",
  "prices": {
-  "glovis": 216000,
-  "steel": 29550,
-  "innocean": 16680
+  "glovis": 215000,
+  "steel": 29450,
+  "innocean": 16640
  },
  "dates": {
   "glovis": "2026-12-17",
