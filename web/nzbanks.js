@@ -149,7 +149,7 @@
     const tile = (k, label, v, sub, acc) => `<div class="nb-k${acc ? ' acc' : ''}"><span>${label}</span><b>${v}</b><small>${esc(sub)}${acc ? '' : ` ${tag(t(k).off)}`}</small></div>`;
     const lowAcc = SC.filter((r) => r.total <= 3 && r.savings != null).sort((a, b) => b.savings - a.savings).slice(0, 2).map((r) => r.bank);
     $('#nb-hero').innerHTML = `<div class="nb-top"><h2>🇳🇿 뉴질랜드 은행 금리 · 오클랜드 접근성</h2>
-        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-rank">추천 순위</a><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#nb-usd">💵 USD 예금</a><a href="#kb-panel">🇰🇷 한국 은행</a></nav></div>
+        <nav class="nb-jump" aria-label="은행 탭 바로가기"><a href="#nb-rank">추천 순위</a><a href="#nb-trade">금리 vs 거리</a><a href="#nb-maps">지도</a><a href="#nb-curve">정기예금</a><a href="#nb-calc">세후 이자</a><a href="#nb-usd">💵 USD 예금</a><a href="#ib-panel">📈 IBKR 이자</a><a href="#kb-panel">🇰🇷 한국 은행</a><a href="#rt-panel">🧭 송금 경로</a></nav></div>
       <p class="nb-lead">가장 높은 금리는 <b>${esc(t('td60').who)} 5년 정기예금 ${pct(t('td60').value)}</b>, 바로 꺼낼 수 있는 은행 통장은 <b>${esc(t('call').who)} ${esc(t('call').what)} ${pct(t('call').value)}</b>예요.
         오클랜드에서 지점·ATM이 가장 많은 은행은 <b>${esc(t('access').who)}(${t('access').value}곳)</b>${lowAcc.length ? `인데, 금리가 높은 ${esc(lowAcc.join('·'))}는 오클랜드 지점이 거의 없어요` : ''}.</p>
       <div class="nb-kpis">
