@@ -205,10 +205,36 @@
   const CONDS = [['nzd', 'NZD 직송', 'n', ''], ['ib', 'USD → IBKR → NZD', 'u', ''], ['toss', '토스 USD → IBKR → NZD', 'u', '2 4'], ['usd', 'USD → NZ 은행 환전', 'u', '7 4']];
 
   // ── 🧭 송금 경로 시나리오 ──
+  // 틀(제목·입력·곡선 자리·표 자리·주의·출처)은 rtView, 결과(결론 문장·순위 막대·곡선·표)는 rtOut.
+  // 우대율·환율 가정 슬라이더는 끄는 동안(input)에도 순위가 바로 바뀌고, 놓으면(change) 저장하고 결론 문장도 바꿈(끄는 중 위쪽 글이 바뀌어 슬라이더가 밀리지 않게).
   function rtView() {
     const box = $('#rt-panel'); if (!box) return;
     const mk = mkt();
     if (!mk) { box.innerHTML = '<h2>🧭 송금 경로 시나리오</h2><p class="hint">환율을 불러오는 중…</p>'; return; }
+    const P = params(), H = st.H, pu = P.usd.pref, pn = P.nzd.pref;
+    box.innerHTML = `<div class="nb-hd"><div><h2>🧭 원화 → 뉴질랜드: 경로별 시나리오 <span class="hint">송금 → 보관 → NZD로 쓰기</span></h2><p class="nb-lead" id="rt-lead" aria-live="polite"></p></div></div>
+      <div class="rt-ctl">
+        <div class="rt-amtw"><label class="rt-amt">보낼 원화<input id="rt-amt" type="text" inputmode="numeric" autocomplete="off" data-num value="${Math.round(st.amt).toLocaleString('en-US')}"><small class="nb-amt-ko" id="rt-amt-ko">${esc(won(st.amt))} · 약 ${us0(st.amt / mk.ru)} · ${nz0(st.amt / mk.rn)}</small></label>
+        <div class="rt-chips" role="group" aria-label="금액 빠르게 고르기">${CHIPS.map(([v, l]) => `<button type="button" data-rta="${v}" aria-pressed="${v === st.amt}">${l}</button>`).join('')}</div></div>
+        <div class="rt-f"><span>보관 기간</span><div class="seg" role="group" aria-label="보관 기간">${HS.map(([h, l]) => `<button type="button" data-rth="${h}" aria-pressed="${h === H}">${l}</button>`).join('')}</div></div>
+        <label class="rt-tx">이자 세율 (NZ)<select id="rt-tax">${TAXES.map(([v, l]) => `<option value="${v}"${v === st.tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="rt-sl">한국 은행 USD 송금 우대율 <b id="rt-pu-v">${pu}%</b><input id="rt-pu" type="range" min="0" max="100" step="10" value="${pu}"></label>
+        <label class="rt-sl">NZD 송금 우대율 <b id="rt-pn-v">${pn}%</b><input id="rt-pn" type="range" min="0" max="100" step="10" value="${pn}"></label>
+        <label class="rt-sl${H ? '' : ' off'}">보관 끝 USD 가치 변화 가정 (NZD 대비) <b id="rt-d-v">${st.d > 0 ? '+' : ''}${st.d}%</b><input id="rt-d" type="range" min="-10" max="10" step="1" value="${st.d}"${H ? '' : ' disabled'}></label>
+      </div>
+      <div id="rt-out"></div>
+      <h3 class="nb-uh">송금 비용만 — 금액별 <small>보관 없이 바로 NZD로 받을 때 · 비용 %</small></h3>
+      <div class="nb-ukey">${CONDS.map(([k, l, c, dash]) => `<span class="nb-key"><i class="ln ${c}${dash ? (dash === '2 4' ? ' dt' : ' ds') : ''}"></i>${esc(l)}</span>`).join('')}</div>
+      <div class="nb-fig rt-cv" id="rt-curve"></div>
+      <details class="vt"><summary>시나리오별 비용·이자 표 · 가정</summary><div id="rt-tblw"></div></details>
+      <h3 class="nb-uh">꼭 확인할 것</h3><ul class="pnotes">${R.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <details class="kb-src"><summary>출처 (${R.sources.length}) · ${esc(R.checked)} 확인</summary><ol>${R.sources.map((s) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ol></details>`;
+    rtWire(box);
+    rtOut(true);
+  }
+
+  function rtOut(withLead) {
+    const box = $('#rt-panel'), out = $('#rt-out'), mk = mkt(); if (!box || !out || !mk) return;
     const P = params(), H = st.H, res = scenarios(st.amt, mk, P, opt()), S = res.S.slice().sort((a, b) => b.final - a.final);
     const rc = remitCosts(st.amt, mk, P), cheap = Object.entries(rc).sort((a, b) => b[1].nzd - a[1].nzd)[0];
     const cName = (k) => (CONDS.find((c) => c[0] === k) || [k, k])[1];
@@ -249,28 +275,13 @@
         <div class="rt-b">${bd ? `<span class="wk${bd[0] < -Lm ? ' cl' : ''}${bd[1] > Rm ? ' cr' : ''}" style="left:${X(bd[0]).toFixed(2)}%;width:${(X(bd[1]) - X(bd[0])).toFixed(2)}%"></span>` : ''}<span class="z" style="left:${z.toFixed(2)}%"></span>${parts}<u style="left:${X(s.net).toFixed(2)}%"></u></div>
       </div>`;
     }).join('');
-    const pu = P.usd.pref, pn = P.nzd.pref;
-    box.innerHTML = `<div class="nb-hd"><div><h2>🧭 원화 → 뉴질랜드: 경로별 시나리오 <span class="hint">송금 → 보관 → NZD로 쓰기</span></h2><p class="nb-lead">${lead}</p></div></div>
-      <div class="rt-ctl">
-        <div class="rt-amtw"><label class="rt-amt">보낼 원화<input id="rt-amt" type="text" inputmode="numeric" autocomplete="off" data-num value="${Math.round(st.amt).toLocaleString('en-US')}"><small class="nb-amt-ko" id="rt-amt-ko">${esc(won(st.amt))} · 약 ${us0(st.amt / mk.ru)} · ${nz0(st.amt / mk.rn)}</small></label>
-        <div class="rt-chips" role="group" aria-label="금액 빠르게 고르기">${CHIPS.map(([v, l]) => `<button type="button" data-rta="${v}" aria-pressed="${v === st.amt}">${l}</button>`).join('')}</div></div>
-        <div class="rt-f"><span>보관 기간</span><div class="seg" role="group" aria-label="보관 기간">${HS.map(([h, l]) => `<button type="button" data-rth="${h}" aria-pressed="${h === H}">${l}</button>`).join('')}</div></div>
-        <label class="rt-tx">이자 세율 (NZ)<select id="rt-tax">${TAXES.map(([v, l]) => `<option value="${v}"${v === st.tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="rt-sl">한국 은행 USD 송금 우대율 <b id="rt-pu-v">${pu}%</b><input id="rt-pu" type="range" min="0" max="100" step="10" value="${pu}"></label>
-        <label class="rt-sl">NZD 송금 우대율 <b id="rt-pn-v">${pn}%</b><input id="rt-pn" type="range" min="0" max="100" step="10" value="${pn}"></label>
-        <label class="rt-sl${H ? '' : ' off'}">보관 끝 USD 가치 변화 가정 (NZD 대비) <b id="rt-d-v">${st.d > 0 ? '+' : ''}${st.d}%</b><input id="rt-d" type="range" min="-10" max="10" step="1" value="${st.d}"${H ? '' : ' disabled'}></label>
-      </div>
-      <h3 class="nb-uh">${H ? `${HS.find((h) => h[0] === H)[1]} 뒤 NZD로 쓸 때 남는 돈` : '바로 NZD로 받을 때 남는 돈'} <small>시장 환율로 바로 바꾼 ${nz0(res.ideal)} 대비 · 많이 남는 순</small></h3>
+    if (withLead) $('#rt-lead').innerHTML = lead;
+    out.innerHTML = `<h3 class="nb-uh">${H ? `${HS.find((h) => h[0] === H)[1]} 뒤 NZD로 쓸 때 남는 돈` : '바로 NZD로 받을 때 남는 돈'} <small>시장 환율로 바로 바꾼 ${nz0(res.ideal)} 대비 · 많이 남는 순</small></h3>
       <div class="nb-ukey rt-key"><span class="nb-key"><i class="c1"></i>한국 환전 마진</span><span class="nb-key"><i class="c2"></i>수수료(한국·중개·수취)</span><span class="nb-key"><i class="c3"></i>현지 환전(NZ 은행은 추정)</span>${H ? '<span class="nb-key"><i class="g n"></i>세후 이자(NZD 보관)</span><span class="nb-key"><i class="g u"></i>세후 이자(USD 보관)</span>' : ''}${H && st.d ? '<span class="nb-key"><i class="f u"></i>환율 변화 가정</span>' : ''}<span class="nb-key"><i class="tick"></i>남는 돈(순)</span>${Object.keys(band).length ? '<span class="nb-key"><i class="wkk"></i>지난 2년 같은 기간 환율 범위(화살표 = 그림 밖까지)</span>' : ''}</div>
-      <div class="rt-dv nb-fig" role="list" aria-label="시나리오별 결과">${rows}<div class="rt-tip nb-tip" hidden></div></div>
-      <h3 class="nb-uh">송금 비용만 — 금액별 <small>보관 없이 바로 NZD로 받을 때 · 비용 %</small></h3>
-      <div class="nb-ukey">${CONDS.map(([k, l, c, dash]) => `<span class="nb-key"><i class="ln ${c}${dash ? (dash === '2 4' ? ' dt' : ' ds') : ''}"></i>${esc(l)}</span>`).join('')}</div>
-      <div class="nb-fig rt-cv" id="rt-curve"></div>
-      <details class="vt"><summary>시나리오별 비용·이자 표 · 가정</summary>${rtTable(res, S, P, mk, band)}</details>
-      <h3 class="nb-uh">꼭 확인할 것</h3><ul class="pnotes">${R.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-      <details class="kb-src"><summary>출처 (${R.sources.length}) · ${esc(R.checked)} 확인</summary><ol>${R.sources.map((s) => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('')}</ol></details>`;
+      <div class="rt-dv nb-fig" role="list" aria-label="시나리오별 결과">${rows}<div class="rt-tip nb-tip" hidden></div></div>`;
+    $('#rt-tblw').innerHTML = rtTable(res, S, P, mk, band);
     rtCurve(mk, P);
-    rtWire(box, res, S, band);
+    rtTips(out, S, band);
   }
 
   function rtTable(res, S, P, mk, band) {
@@ -294,17 +305,25 @@
       <ul class="pnotes">${A.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
   }
 
-  function rtWire(box, res, S, band) {
-    const amt = $('#rt-amt', box), tip = $('.rt-tip', box), dv = $('.rt-dv', box);
+  function rtWire(box) {
+    const amt = $('#rt-amt', box);
     amt.addEventListener('change', () => { const v = parse(amt.value); if (v >= 100000) { st.amt = Math.min(v, 5e10); save(); renderAll(); $('#rt-amt')?.focus(); } });
     box.querySelectorAll('[data-rta]').forEach((b) => b.addEventListener('click', () => { st.amt = +b.dataset.rta; save(); renderAll(); }));
     box.querySelectorAll('[data-rth]').forEach((b) => b.addEventListener('click', () => { st.H = +b.dataset.rth; save(); rtView(); $(`[data-rth="${st.H}"]`)?.focus(); }));
+    let raf = 0;
     for (const [id, key, f] of [['rt-pu', 'pu', (v) => `${v}%`], ['rt-pn', 'pn', (v) => `${v}%`], ['rt-d', 'd', (v) => `${v > 0 ? '+' : ''}${v}%`]]) {
       const el = $(`#${id}`, box);
-      el.addEventListener('input', () => { $(`#${id}-v`, box).textContent = f(+el.value); });
-      el.addEventListener('change', () => { st[key] = +el.value; save(); rtView(); $(`#${id}`)?.focus(); });
+      el.addEventListener('input', () => {
+        $(`#${id}-v`, box).textContent = f(+el.value); st[key] = +el.value;
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; rtOut(false); });
+      });
+      el.addEventListener('change', () => { st[key] = +el.value; save(); rtOut(true); });
     }
     $('#rt-tax', box).addEventListener('change', (e) => { st.tax = +e.target.value; save(); renderAll(); $('#rt-tax')?.focus(); });
+  }
+
+  function rtTips(out, S, band) {
+    const tip = $('.rt-tip', out), dv = $('.rt-dv', out);
     // 막대 툴팁: 비용·이자 내역
     const show = (row) => {
       const s = S.find((x) => x.id === row.dataset.i); if (!s) return;
