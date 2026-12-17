@@ -33,6 +33,7 @@ jobs:
       - run: node tests/krbanks_test.js
       - run: node tests/nzbanks_test.js
       - run: node tests/routes_test.js
+      - run: node tests/taxrate_test.js
       - name: Build fx.json
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

@@ -50,8 +50,8 @@
     return out;
   }
   /** 1년 세후 이자: 정기예금 1년(최소 금액 이상) + 통장(금리 1년 고정 가정). PIE 는 세율 최대 28% */
-  function afterTax(td, sv, amt, taxPct) {
-    const tax = taxPct / 100, pir = Math.min(tax, 0.28), items = [];
+  function afterTax(td, sv, amt, taxPct, piePct) {
+    const tax = taxPct / 100, pir = piePct != null ? piePct / 100 : Math.min(tax, 0.28), items = [];
     td.forEach((r) => { if (r.y1 != null && !(r.min > amt)) items.push({ name: `${r.bank} 1년 정기예금`, bank: r.bank, kind: '정기예금', rate: r.y1, t: tax }); });
     sv.forEach((r) => { if (r.rate != null) items.push({ name: `${r.provider} ${r.product}`, bank: r.provider, kind: r.type, pie: r.pie, bonus: r.type === '보너스', rate: r.rate, t: r.pie ? pir : tax, wd: r.wd || null }); });
     items.forEach((d) => { d.net = (amt * d.rate / 100) * (1 - d.t); });
@@ -132,6 +132,9 @@
   const srcA = (ids) => (ids || []).filter((i) => N.sources[i]).map((i) => `<a href="${esc(N.sources[i].u)}" target="_blank" rel="noopener">[${i + 1}]</a>`).join(' ');
   let N = null, ACC = [], SC = [], BEST = {}, tradeKey = 'savings', curveBank = null, amt = 50000, tax = 33, drawn = false, rkMode = 'bal', rkTerm = 'y1';
   const TAXES = [[10.5, '10.5% (연 $15,600 이하)'], [17.5, '17.5% (~$53,500)'], [30, '30% (~$78,100)'], [33, '33% (~$180,000)'], [39, '39% ($180,000 초과)']];
+  // 세율은 은행 탭 '🧾 이자 세율'(taxrate.js)이 내 정보로 계산. 없으면 예전 선택 칸
+  const TX = () => (root.FXTax ? root.FXTax.get() : { bank: tax, pie: Math.min(tax, 28), ibkr: tax });
+  const taxField = (id) => (root.FXTax ? root.FXTax.field(id) : `<label for="${id}">내 세율 (연소득 기준)<select id="${id}">${TAXES.map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`);
   const RK_MODES = [['rate', '금리 우선', 0.15], ['bal', '균형', 0.4], ['near', '가까운 은행 우선', 0.7]];
   const fitW = (box, max) => Math.max(330, Math.min(max, (box.clientWidth || max) - 32));
   const OFF = '<span class="nb-off" title="은행 공식 페이지에서 확인">✓ 공식</span>', CMP = '<span class="nb-cmp" title="비교 사이트 값">비교 사이트</span>';
@@ -370,12 +373,12 @@
   function calc() {
     const box = $('#nb-calc'); if (!box) return;
     if (!$('#nb-amt', box)) {
-      box.innerHTML = `<h2>내 돈이면 1년 세후 이자는?</h2><p class="hint">이자소득세(RWT)는 소득 구간 세율로 떼고, PIE 상품은 최대 28%(PIR)만 떼요. 정기예금은 1년 만기, 통장은 금리가 1년 내내 같다고 가정한 대략값이에요.</p>
+      box.innerHTML = `<h2>내 돈이면 1년 세후 이자는?</h2><p class="hint">이자소득세(RWT)는 소득 구간 세율로, PIE 상품은 PIR(10.5·17.5·28%)로 떼요. 세율은 '🧾 이자 세율'에 버는 돈을 넣으면 알아서 골라져요. 정기예금은 1년 만기, 통장은 금리가 1년 내내 같다고 가정한 대략값이에요.</p>
         <div class="calc"><label for="nb-amt">맡길 금액 (NZ$)<input id="nb-amt" type="text" inputmode="numeric" autocomplete="off" value="${amt.toLocaleString('en-NZ')}" data-num><small class="nb-amt-ko" id="nb-amt-ko"></small></label>
-          <label for="nb-tax">내 세율 (연소득 기준)<select id="nb-tax">${TAXES.map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+          ${taxField('nb-tax')}</div>
         <div id="nb-res"></div>`;
       $('#nb-amt', box).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { amt = v; res(); amtKo(); } });
-      $('#nb-tax', box).addEventListener('change', (e) => { tax = +e.target.value; res(); const o = $('#nb-utax'); if (o) { o.value = String(tax); usdRes(); } });
+      if (!root.FXTax) $('#nb-tax', box).addEventListener('change', (e) => { tax = +e.target.value; res(); const o = $('#nb-utax'); if (o) { o.value = String(tax); usdRes(); } });
     }
     res(); amtKo();
   }
@@ -388,7 +391,7 @@
     el.textContent = amt > 0 ? `NZ$ ${u(amt)}${fx ? ` · 약 ${u(amt * fx)} 원` : ''}` : '';
   }
   function res() {
-    const L = afterTax(N.td, N.sv, amt, tax).slice(0, 8), mxv = L.length ? L[0].net : 1;
+    const T = TX(), L = afterTax(N.td, N.sv, amt, T.bank, T.pie).slice(0, 8), mxv = L.length ? L[0].net : 1;
     const near = (b) => { const r = ACC.find((x) => x.bank === b); return r ? `지점 ${r.branches}·ATM ${r.atms}` : '오클랜드 지점 없음'; };
     $('#nb-res').innerHTML = L.length ? `<div class="nb-grp">${L.map((d, i) => `<div class="nb-row r3"><span class="n">${i === 0 ? '🥇 ' : ''}${esc(d.name)}<small>${pct(d.rate)} · ${esc(d.kind)}${d.pie ? ` · PIE 세율 ${(d.t * 100).toFixed(1)}%` : ''}${d.bonus ? ' · 조건 충족 시' : ''} · ${near(d.bank)}${d.wd && (d.wd.k === 'fee' || d.wd.k === 'bonus') ? ` · ${WD_IC[d.wd.k]} ${esc(d.wd.t)}` : ''}</small></span>
         <div class="nb-tr"><i style="width:${(d.net / mxv * 100).toFixed(1)}%;background:${i === 0 ? 'var(--accent)' : 'color-mix(in srgb,var(--accent) 45%,transparent)'}"></i></div><span class="v"><b>${nz0(d.net)}</b></span></div>`).join('')}</div>
@@ -493,23 +496,23 @@
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="USD 1년 보유 시 환율만의 결과 범위 ${sgn(FX.lo)}에서 ${sgn(FX.hi)}, 지난 1년 ${sgn(FX.last.r)}, 1년 외화 정기예금 이자 ${rate.toFixed(2)}%">${g}${marks}<rect x="0" y="0" width="${W}" height="${H - 20}" fill="transparent"/></svg><div class="nb-tip" hidden></div>`;
     hover($('svg', el), $('.nb-tip', el), W, (sx, sy) => (sy < (r1 + r2) / 2
       ? { x: lx, y: r1 + 40, html: `<b>USD를 1년 들고 있었다면 (환율만)</b><div><span>지난 1년 ${esc(FX.last.from)} → ${esc(FX.last.to)}</span><span>${sgn(FX.last.r)}</span></div><div><span>최근 1년 사이 끝난 ${FX.n}개 구간</span><span>${sgn(FX.lo)} ~ ${sgn(FX.hi)}</span></div><small>ECB 기준환율 · 환전 수수료 제외 · + = NZD로 바꿀 때 이득</small>` }
-      : { x: x(rate), y: r2 + 40, html: `<b>${esc(tdB.bank)} 1년 외화 정기예금</b><div><span>세전</span><span>${pct(rate)}</span></div><div><span>세후 (세율 ${tax}%)</span><span>${pct(rate * (1 - tax / 100))}</span></div>` }));
+      : { x: x(rate), y: r2 + 40, html: `<b>${esc(tdB.bank)} 1년 외화 정기예금</b><div><span>세전</span><span>${pct(rate)}</span></div><div><span>세후 (세율 ${TX().bank}%)</span><span>${pct(rate * (1 - TX().bank / 100))}</span></div>` }));
   }
   function usdCalc(box) {
     const el = $('.nb-ucalc', box); if (!el || $('#nb-uamt', el)) return;
     el.innerHTML = `<h3 class="nb-uh">내 USD를 1년 맡기면? <small>세후 · 수수료 뺌</small></h3><p class="hint">통장은 금리가 1년 내내 같다고 가정한 대략값이에요. 이자에서 고른 세율만큼 세금을 떼요.</p>
       <div class="calc"><label for="nb-uamt">맡길 금액 (USD)<input id="nb-uamt" type="text" inputmode="numeric" autocomplete="off" value="${uamt.toLocaleString('en-NZ')}" data-num><small class="nb-amt-ko" id="nb-uamt-nz"></small></label>
-        <label for="nb-utax">내 세율 (연소득 기준)<select id="nb-utax">${TAXES.map(([v, l]) => `<option value="${v}"${v === tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+        ${taxField('nb-utax')}</div>
       <div id="nb-ures" aria-live="polite"></div>`;
     $('#nb-uamt', el).addEventListener('input', (e) => { const v = Number(String(e.target.value).replace(/[^\d.]/g, '')); if (v >= 0) { uamt = v; usdRes(); } });
-    $('#nb-utax', el).addEventListener('change', (e) => { tax = +e.target.value; usdRes(); res(); const o = $('#nb-tax'); if (o) o.value = String(tax); });
+    if (!root.FXTax) $('#nb-utax', el).addEventListener('change', (e) => { tax = +e.target.value; usdRes(); res(); const o = $('#nb-tax'); if (o) o.value = String(tax); });
   }
   function usdRes() {
     const el = $('#nb-ures'), U = N && N.usd; if (!el || !U) return;
     const r = fxUsd(), nz = (v) => (r ? `≈ ${v < -0.5 ? '−' : ''}NZ$${usdN(Math.abs(v) / r)}` : ''), ko = $('#nb-uamt-nz');
     if (ko) ko.textContent = uamt > 0 && r ? `≈ NZ$ ${usdN(uamt / r)} (1 NZD = ${r} USD, ECB 기준환율)` : '';
     if (!(uamt > 0)) { el.innerHTML = '<p class="hint">금액을 넣어 주세요.</p>'; return; }
-    const L = usdYear(U.rows, uamt, tax), can = L.filter((d) => d.can), cant = L.filter((d) => !d.can), mxv = Math.max(...can.map((d) => d.net), 1e-9);
+    const L = usdYear(U.rows, uamt, TX().bank), can = L.filter((d) => d.can), cant = L.filter((d) => !d.can), mxv = Math.max(...can.map((d) => d.net), 1e-9);
     const name = (d) => `${d.bank} ${d.kind === 'td' ? '1년 외화 정기예금' : '외화통장'}`;
     const list = can.map((d, i) => {
       const sub = [pct(d.rate), d.st === 'srch' ? '검색 결과(확인 필요)' : '', d.below ? `USD ${usdN(d.min)} 미만이라 이자 없음` : d.minT && d.gross > 0 ? '최소 잔액 조건 확인 필요' : '', d.fee ? `수수료 USD ${usdN(d.fee)}/년` : d.waived ? '월 수수료 환급(잔액 조건 충족)' : '', d.gross > 0 ? `세금 USD ${usdN(d.tax)}` : ''].filter(Boolean).join(' · ');
@@ -518,7 +521,7 @@
     }).join('');
     const nzA = r ? uamt / r : null, b1 = BEST.td12 || {};
     el.innerHTML = `<div class="nb-grp">${list}</div>${cant.length ? `<p class="hint">${cant.map((d) => `${esc(name(d))}은 USD ${usdN(d.min)}부터라 이 금액으론 가입 못 해요.`).join(' ')}</p>` : ''}
-      ${nzA && b1.value != null ? `<p class="hint">참고: 같은 돈(약 NZ$${usdN(nzA)})을 NZD 1년 정기예금 최고(${esc(b1.who)} ${pct(b1.value)})에 넣으면 세후 약 <b>NZ$${usdN((nzA * b1.value) / 100 * (1 - tax / 100))}</b> — 환전 비용과 환율 변동은 빼고 계산했어요.</p>` : ''}`;
+      ${nzA && b1.value != null ? `<p class="hint">참고: 같은 돈(약 NZ$${usdN(nzA)})을 NZD 1년 정기예금 최고(${esc(b1.who)} ${pct(b1.value)})에 넣으면 세후 약 <b>NZ$${usdN((nzA * b1.value) / 100 * (1 - TX().bank / 100))}</b> — 환전 비용과 환율 변동은 빼고 계산했어요.</p>` : ''}`;
   }
   function usdTable(box, U) {
     const el = $('.nb-utbl', box); if (!el) return;
@@ -551,7 +554,9 @@
     if (!N) return;
     ACC = access(N.loc); SC = score(N.td, N.sv, ACC); BEST = best(N.td, N.sv, ACC);
     hero(); rankView(); trade(); maps(); bars(); curve(); tables(); calc(); usd(); notes(); cards(); drawn = true;
+    if (root.FXTax && BEST.td12) root.FXTax.hint({ rate: BEST.td12.value, who: BEST.td12.who });
   }
+  if (root.addEventListener) root.addEventListener('fx:tax', () => { if (!drawn || !N || !N.td) return; res(); usdRes(); });   // USD 그래프 툴팁은 볼 때 세율을 다시 읽음
   // 은행 탭 묶음을 바꾸면: 숨어 있던 동안 그린(폭을 못 잰) 그래프만 다시 그림
   if (root.addEventListener) root.addEventListener('bank:sub', (e) => {
     if (!drawn || !N || !N.td || document.body.dataset.view !== 'bank') return;

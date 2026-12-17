@@ -271,7 +271,7 @@ td.nb-best{font-weight:700}
 .nb-go{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:12px;padding:10px 14px;background:var(--mid-bg);border:0}
 .nb-go>span:first-child{font-size:22px}.nb-go>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.nb-go small{font-size:12px;color:var(--muted)}.nb-go>span:last-child{font-size:22px;color:var(--muted)}
 .nb-link{padding:6px}
-#nb-hero,#nb-rank,#nb-trade,#nb-maps,#nb-curve,#nb-calc,#nb-usd,#kb-panel,#ib-panel,#rt-panel,#nb-acc,#nb-bars,#nb-tbl,#nb-notes,#bk-cards{scroll-margin-top:64px}
+#nb-hero,#nb-rank,#nb-trade,#nb-maps,#nb-curve,#nb-calc,#nb-usd,#kb-panel,#ib-panel,#rt-panel,#nb-acc,#nb-bars,#nb-tbl,#nb-notes,#bk-cards,#tx-panel{scroll-margin-top:64px}
 .nb-row.r3 .v{min-width:0}
 @media (max-width:640px){.nb-row.r3{grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"n v" "b b";row-gap:4px}.nb-row.r3 .n{grid-area:n}.nb-row.r3 .nb-tr{grid-area:b}.nb-row.r3 .v{grid-area:v;align-self:start}}
 input[data-num]{font-variant-numeric:tabular-nums;letter-spacing:.01em}
@@ -369,6 +369,26 @@ body:not([data-bk="all"]) .nb-jump{display:none}
 .bk-card .bk-more{margin-top:auto;align-self:flex-end;color:var(--accent);font-size:12.5px;font-weight:600}
 #nb-acc .nb-grp{max-width:640px}
 .nb-tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 28px;align-items:start}
+/* 이자 세율: 내 정보로 계산(tx-) */
+.tx-panel{padding:12px 16px}
+.tx>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}.tx>summary::-webkit-details-marker{display:none}
+.tx-ic{font-size:20px}.tx-sum{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:14px;color:var(--ink)}.tx-sum b{font-size:16px}.tx-sum small{flex-basis:100%;font-size:12px;color:var(--muted)}
+.tx-go{font-size:12.5px;color:var(--accent);font-weight:600;white-space:nowrap}.tx:not([open]) .tx-go::after{content:' ▾'}.tx[open] .tx-go::after{content:' ▴'}
+.tx-body{display:flex;flex-direction:column;gap:12px;margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
+.tx-row{display:flex;flex-direction:column;gap:6px}.tx-l{font-size:13px;color:var(--ink);font-weight:600}.tx-l small{font-weight:400;color:var(--muted)}
+.tx-inc{display:flex;gap:6px}.tx-inc input{flex:1;min-width:0}.tx-inc select{width:auto;flex:0 0 auto}
+.tx-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.tx-k .nb-k b{font-size:22px}
+.tx-man{gap:4px}.tx-man button{padding:4px 9px;font-size:12.5px}
+.tx-lad{margin:2px 0 0}.tx-bar{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;height:26px}
+.tx-b{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--ink);border-radius:4px;background:color-mix(in srgb,var(--accent) calc(8% + var(--k) * 10%),var(--surface))}
+.tx-b.on{outline:2px solid var(--ink);outline-offset:-2px}
+.tx-bar u{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--surface)}
+.tx-tk{position:relative;height:16px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.tx-tk i{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.tx-fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}.rt-ctl .tx-fld{font-size:13px}
+.tx-open{align-self:flex-start;font-size:12px;padding:2px 9px;min-height:28px;border-radius:999px;color:var(--accent);background:transparent;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.tx-src a{color:var(--accent)}
+.tx-p{white-space:nowrap}.tx-panel [hidden]{display:none!important}
+@media (max-width:600px){.calc:has(>.tx-fld){grid-template-columns:1fr}}
 /* IBKR vs 은행 파킹끼리 금액 구간 띠 */
 .pk{position:relative;display:flex;flex-direction:column}
 .pk-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0 10px;border-top:1px solid var(--line)}.pk-r:first-child{border-top:0}
@@ -497,6 +517,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
       <button type="button" class="bk-card" data-bsub-go="atm"><span class="bk-h"><span aria-hidden="true">📍</span> 지점·ATM</span><span class="bk-c" id="bk-c-atm">불러오는 중…</span><small>금리 vs 거리 · 지점·ATM 지도 · 은행별 지점·ATM 수</small><span class="bk-more" aria-hidden="true">보기 ›</span></button>
     </div>
   </section>
+  <section class="panel tx-panel" data-tab="bank" data-bg="sum nzd usd send all" id="tx-panel" aria-label="이자 세율"></section>
   <section class="panel" data-tab="bank" data-bg="nzd all" id="nb-rank" aria-label="추천 우선순위"></section>
   <section class="panel" data-tab="bank" data-bg="atm all" id="nb-trade"></section>
   <section class="panel" data-tab="bank" data-bg="atm all" id="nb-maps"></section>
@@ -1002,6 +1023,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 <script src="planner.js"></script>
 <script src="remit.js"></script>
 <script src="banksub.js"></script>
+<script src="taxrate.js"></script>
 <script src="krbanks.js"></script>
 <script src="nzbanks.js"></script>
 <script src="routes.js"></script>

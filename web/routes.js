@@ -85,15 +85,20 @@
   }
 
   /**
-   * 송금 → H개월 보관 → NZD 로 쓰기. o = { H, tax(%), d(보관 끝 USD 가치 변화 %), nav(IBKR에 함께 둘 다른 자산 US$), N(nz-banks), I(routes.ibkr) }
+   * 송금 → H개월 보관 → NZD 로 쓰기. o = { H, tax(%), taxIb(IBKR 이자 %, 없으면 tax), taxPie(PIE %, 없으면 min(tax, 28)), d(보관 끝 USD 가치 변화 %), nav(IBKR에 함께 둘 다른 자산 US$), N(nz-banks), I(routes.ibkr) }
    * 결과(NZ$): final = ideal − kr − fee − conv + int(세후) + fx. H = 0 이면 이자·환율 변화 없이 바로 쓰는 4가지만.
    */
+  /** 세후 남는 비율: b 은행 이자 · i IBKR(해외) 이자 · p PIE 상품. of(row) = 그 상품에 맞는 비율 */
+  function keeps(o) {
+    const t = o.tax || 0, ti = o.taxIb ?? t, tp = o.taxPie ?? Math.min(t, 28), b = 1 - t / 100, p = 1 - tp / 100;
+    return { b, i: 1 - ti / 100, p, t, ti, tp, of: (row) => (row && row.pie ? p : b) };
+  }
   function scenarios(krw, mk, P, o) {
-    const C = conduits(krw, mk, P), u = C.u, ideal = krw / mk.rn, H = o.H || 0, yr = H / 12, keep = 1 - (o.tax || 0) / 100, d = H ? o.d || 0 : 0, I = o.I;
+    const C = conduits(krw, mk, P), u = C.u, ideal = krw / mk.rn, H = o.H || 0, yr = H / 12, d = H ? o.d || 0 : 0, I = o.I, K = keeps(o), keep = K.b;
     const rows = (o.N.usd && o.N.usd.rows) || [];
-    const nzInt = (amt, w) => (w && H ? ((amt * w.rate) / 100) * yr * keep : 0);
+    const nzInt = (amt, w) => (w && H ? ((amt * w.rate) / 100) * yr * K.of(w.row) : 0);
     const ibRate = (amt) => (amt > 0 ? (ibInt(amt, I.usd.rate, I.usd.first, amt + (o.nav || 0), I.full) / amt) * 100 : 0);
-    const ibU = (amt) => (H ? ((amt * ibRate(amt)) / 100) * yr * keep : 0);
+    const ibU = (amt) => (H ? ((amt * ibRate(amt)) / 100) * yr * K.i : 0);
     const S = [];
     const td1 = bestTd(o.N.td, H, C.nzd.amt), i1 = nzInt(C.nzd.amt, td1);
     S.push({ id: 'nzd_td', cur: 'NZD', base: 'nzd', kr: C.nzd.kr, fee: C.nzd.fee, conv: 0, int: i1, fx: 0, w: td1 && { ...td1, kind: 'td' }, final: C.nzd.amt + i1 });
@@ -119,7 +124,7 @@
     return { ideal, u, C, S };
   }
 
-  /** 같은 원화 krw 를 1년 둘 때 상품별 실효 연이율과 세후 이자(NZ$). o = { N, I, nav(US$), tax(%) } */
+  /** 같은 원화 krw 를 1년 둘 때 상품별 실효 연이율·세후 이율(after)·세후 이자(NZ$), 세후 높은 순. o = { N, I, nav(US$), tax(%), taxIb, taxPie } */
   function rateOptions(krw, mk, o) {
     const u = mk.rn / mk.ru, nzd = krw / mk.rn, usd = krw / mk.ru, nav = usd + (o.nav || 0), I = o.I, rows = (o.N.usd && o.N.usd.rows) || [];
     const td = bestTd(o.N.td, 12, nzd), call = bestCall(o.N.sv), utd = bestUsdBank(rows, usd, 12, 'td'), ucall = bestUsdBank(rows, usd, 0, 'call');
@@ -132,8 +137,9 @@
       { id: 'ib_usd', cur: 'USD', rate: usd > 0 ? (ibInt(usd, I.usd.rate, I.usd.first, nav, I.full) / usd) * 100 : 0, nominal: I.usd.rate, st: I.usd.st, k: Math.min(1, nav / I.full) },
       { id: 'ib_nzd', cur: 'NZD', rate: nzd > 0 ? (ibInt(nzd, I.nzd.rate, I.nzd.first, nav, I.full) / nzd) * 100 : 0, nominal: I.nzd.rate, st: I.nzd.st },
     ];
-    for (const x of X) x.year = (((x.cur === 'NZD' ? nzd : usd / u) * x.rate) / 100) * (1 - (o.tax || 0) / 100);
-    return X.sort((a, b) => b.rate - a.rate);
+    const K = keeps(o);
+    for (const x of X) { x.k = x.k ?? null; const kp = x.id.startsWith('ib_') ? K.i : K.of(x.row); x.tax = (1 - kp) * 100; x.after = x.rate * kp; x.year = (((x.cur === 'NZD' ? nzd : usd / u) * x.rate) / 100) * kp; }
+    return X.sort((a, b) => b.after - a.after || b.rate - a.rate);
   }
   /** IBKR USD 실효 이율이 기준 이율 target 을 처음 넘는 USD 잔액(없으면 null). 다른 자산 nav 포함 */
   function ibCross(target, I, nav = 0, max = 2e6) {
@@ -150,26 +156,27 @@
     return b;
   }
   /**
-   * 언제든 꺼내는 돈(파킹)끼리, 정기예금 빼고: 원화 금액 구간별로 IBKR 이 은행보다 나은지. o = { N, I, nav(US$), tax(%), conv(%), fx }
+   * 언제든 꺼내는 돈(파킹)끼리, 정기예금 빼고: 원화 금액 구간별로 IBKR 이 은행보다 나은지(세후). o = { N, I, nav(US$), tax(%), taxIb, taxPie, conv(%), fx }
    * 줄: usd = IBKR 달러 vs NZ 은행 USD 외화통장(이자만) · usd_fx = 같은 비교를 1년 뒤 NZD로 바꾸는 비용까지(NZ$)
    *     nzd = IBKR 달러 vs NZD 수시입출금(조건 없음) · park = IBKR 달러 vs NZD 파킹 최고 · ib_nzd = IBKR NZD vs NZD 수시입출금
    * 반환 rows[{ id, at(krw) → { ib, bank, who, unit }, segs: [[from, to]] IBKR 이 나은 원화 구간, never, always }]
    */
   function parkCmp(mk, o, lo = 1e6, hi = 1e9, n = 240) {
-    const u = mk.rn / mk.ru, I = o.I, rows = (o.N.usd && o.N.usd.rows) || [], keep = 1 - (o.tax || 0) / 100, nav = o.nav || 0;
+    const u = mk.rn / mk.ru, I = o.I, rows = (o.N.usd && o.N.usd.rows) || [], K = keeps(o), nav = o.nav || 0;
     const call = bestCall(o.N.sv), park = bestPark(o.N.sv), P = { conv: o.conv, fx: o.fx };
     const ibU = (usd) => (usd > 0 ? (ibInt(usd, I.usd.rate, I.usd.first, usd + nav, I.full) / usd) * 100 : 0);
     const ibN = (nzd, usdNav) => (nzd > 0 ? (ibInt(nzd, I.nzd.rate, I.nzd.first, usdNav + nav, I.full) / nzd) * 100 : 0);
     const bU = (usd) => bestUsdBank(rows, usd, 0, 'call');
     const D = {
-      usd: (krw) => { const usd = krw / mk.ru, b = bU(usd); return { ib: ibU(usd), bank: b ? b.rate : 0, who: b && b.who, unit: '%' }; },
+      // 모두 세후 이율(%) — 은행 이자·IBKR 이자 세율이 다를 수 있음(과도기 거주자는 IBKR 해외 이자 면세 등)
+      usd: (krw) => { const usd = krw / mk.ru, b = bU(usd); return { ib: ibU(usd) * K.i, bank: (b ? b.rate : 0) * K.b, who: b && b.who, unit: '%' }; },
       usd_fx: (krw) => {
         const usd = krw / mk.ru, b = bU(usd), r = b ? b.rate : 0;
-        return { ib: spend(usd * (1 + (ibU(usd) / 100) * keep), 'ibkr', u, P).nzd, bank: spend(usd * (1 + (r / 100) * keep), 'bank', u, P).nzd, who: b && b.who, unit: 'NZ$' };
+        return { ib: spend(usd * (1 + (ibU(usd) / 100) * K.i), 'ibkr', u, P).nzd, bank: spend(usd * (1 + (r / 100) * K.b), 'bank', u, P).nzd, who: b && b.who, unit: 'NZ$' };
       },
-      nzd: (krw) => ({ ib: ibU(krw / mk.ru), bank: call ? call.rate : 0, who: call && call.who, unit: '%' }),
-      park: (krw) => ({ ib: ibU(krw / mk.ru), bank: park ? park.rate : 0, who: park && park.who, unit: '%' }),
-      ib_nzd: (krw) => ({ ib: ibN(krw / mk.rn, krw / mk.ru), bank: call ? call.rate : 0, who: call && call.who, unit: '%' }),
+      nzd: (krw) => ({ ib: ibU(krw / mk.ru) * K.i, bank: call ? call.rate * K.of(call.row) : 0, who: call && call.who, unit: '%' }),
+      park: (krw) => ({ ib: ibU(krw / mk.ru) * K.i, bank: park ? park.rate * K.of(park.row) : 0, who: park && park.who, unit: '%' }),
+      ib_nzd: (krw) => ({ ib: ibN(krw / mk.rn, krw / mk.ru) * K.i, bank: call ? call.rate * K.of(call.row) : 0, who: call && call.who, unit: '%' }),
     };
     const xs = []; for (let i = 0; i <= n; i++) xs.push(lo * (hi / lo) ** (i / n));
     const out = [];
@@ -188,10 +195,10 @@
       if (start !== null) segs.push([start, hi]);
       out.push({ id, at: f, segs, never: !segs.length, always: segs.length === 1 && segs[0][0] <= lo && segs[0][1] >= hi });
     }
-    return { lo, hi, rows: out, call, park };
+    return { lo, hi, rows: out, call, park, tax: K.t, taxIb: K.ti };
   }
 
-  const api = { tt, ibFx, ibInt, conduits, spend, remitCosts, bestTd, bestCall, bestUsdBank, scenarios, rateOptions, ibCross, bestPark, parkCmp };
+  const api = { tt, ibFx, ibInt, conduits, spend, remitCosts, bestTd, bestCall, bestUsdBank, keeps, scenarios, rateOptions, ibCross, bestPark, parkCmp };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FXRoutes = api;
 
@@ -207,7 +214,11 @@
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   const fitW = (box, max) => Math.max(330, Math.min(max, (box && box.clientWidth ? box.clientWidth : max) - 4));
   const KEY = 'fx.routes.v1';
-  const TAXES = [[10.5, '10.5%'], [17.5, '17.5%'], [30, '30%'], [33, '33%'], [39, '39%']];
+  // 세율: 은행 탭 '🧾 이자 세율'(taxrate.js)이 내 정보로 계산(은행 이자·IBKR 해외 이자·PIE 따로). 없으면 예전 st.tax
+  const TX = () => (root.FXTax ? root.FXTax.get() : { bank: st.tax, pie: Math.min(st.tax, 28), ibkr: st.tax });
+  const tOpt = () => { const t = TX(); return { tax: t.bank, taxIb: t.ibkr, taxPie: t.pie }; };
+  const taxTxt = () => { const t = TX(); return t.ibkr === t.bank ? `세율 ${t.bank}%` : `은행 이자 ${t.bank}% · IBKR 이자 ${t.ibkr}%`; };
+  const taxField = (id) => (root.FXTax ? root.FXTax.field(id) : `<label class="rt-tx">이자 세율 (NZ)<select id="${id}">${[10.5, 17.5, 30, 33, 39].map((v) => `<option value="${v}"${v === st.tax ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>`);
   const HS = [[0, '바로 씀'], [3, '3개월'], [6, '6개월'], [12, '1년'], [24, '2년']];
   const CHIPS = [[1e7, '1천만'], [5e7, '5천만'], [1e8, '1억'], [3e8, '3억'], [1e9, '10억']];
   const ST = { ok: ['✓', '공식 확인'], srch: ['◐', '공식 페이지를 검색으로 확인'], mid: ['◐', '기사·2차 자료'], est: ['≈', '추정·가정'] };
@@ -228,7 +239,7 @@
       toss: { pct: k.toss.pct, fee: today() <= k.toss.free_until ? 0 : k.toss.fee, pref: k.toss.pref, mid: k.toss.mid },
     };
   }
-  const opt = () => ({ H: st.H, tax: st.tax, d: st.d, nav: st.nav, N, I: R.ibkr });
+  const opt = () => ({ H: st.H, ...tOpt(), d: st.d, nav: st.nav, N, I: R.ibkr });
   /** 지난 2년 같은 보관 기간 동안 USD 를 들고 있었을 때 환율만의 손익 범위(%) */
   function fxRange(H) {
     const F = root.FXNzBanks, s = FX && FX.series;
@@ -265,7 +276,7 @@
         <div class="rt-amtw"><label class="rt-amt">보낼 원화<input id="rt-amt" type="text" inputmode="numeric" autocomplete="off" data-num value="${Math.round(st.amt).toLocaleString('en-US')}"><small class="nb-amt-ko" id="rt-amt-ko">${esc(won(st.amt))} · 약 ${us0(st.amt / mk.ru)} · ${nz0(st.amt / mk.rn)}</small></label>
         <div class="rt-chips" role="group" aria-label="금액 빠르게 고르기">${CHIPS.map(([v, l]) => `<button type="button" data-rta="${v}" aria-pressed="${v === st.amt}">${l}</button>`).join('')}</div></div>
         <div class="rt-f"><span>보관 기간</span><div class="seg" role="group" aria-label="보관 기간">${HS.map(([h, l]) => `<button type="button" data-rth="${h}" aria-pressed="${h === H}">${l}</button>`).join('')}</div></div>
-        <label class="rt-tx">이자 세율 (NZ)<select id="rt-tax">${TAXES.map(([v, l]) => `<option value="${v}"${v === st.tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${taxField('rt-tax')}
         <label class="rt-sl">한국 은행 USD 송금 우대율 <b id="rt-pu-v">${pu}%</b><input id="rt-pu" type="range" min="0" max="100" step="10" value="${pu}"></label>
         <label class="rt-sl">NZD 송금 우대율 <b id="rt-pn-v">${pn}%</b><input id="rt-pn" type="range" min="0" max="100" step="10" value="${pn}"></label>
         <label class="rt-sl${H ? '' : ' off'}">보관 끝 USD 가치 변화 가정 (NZD 대비) <b id="rt-d-v">${st.d > 0 ? '+' : ''}${st.d}%</b><input id="rt-d" type="range" min="-10" max="10" step="1" value="${st.d}"${H ? '' : ' disabled'}></label>
@@ -347,7 +358,7 @@
       `IBKR: 환전 ${I.fx.bp}bp(최소 US$${I.fx.min}) + 호가 ${I.fx.slip}%(가정). ${I.fx.note} 입금 수수료 없음. ${I.wd.note}`,
       `IBKR 이자: USD 첫 US$${I.usd.first.toLocaleString('en-US')} 0%, 초과분 ${pc(I.usd.rate)}(${esc(I.usd.asof)} · 기준금리 −${I.usd.sp}%p), 계좌 총자산 US$${(I.full / 1000).toFixed(0)}k 미만이면 비율만큼 감액. ${I.usd.note} NZD는 첫 NZ$${I.nzd.first.toLocaleString('en-NZ')} 0%, 초과분 ${pc(I.nzd.rate, 3)}.`,
       `토스뱅크: ${k.toss.note}`,
-      `이자는 단리로 ${H ? `${H}개월` : '0개월'} 계산하고 세율 ${st.tax}%를 뺐어요(NZ 거주자 기준). 정기예금은 기간에 맞는 은행별 최고 금리, 수시 통장은 조건 없는 최고 금리(보너스 통장 제외).`,
+      `이자는 단리로 ${H ? `${H}개월` : '0개월'} 계산하고 세금(${taxTxt()} — 은행 탭 '🧾 이자 세율' 기준)을 뺐어요. 정기예금은 기간에 맞는 은행별 최고 금리, 수시 통장은 조건 없는 최고 금리(보너스 통장 제외).`,
     ];
     return `<div class="tbl"><table class="rt-tbl"><thead><tr><th>시나리오</th><th class="r">한국 환전</th><th class="r">수수료</th><th class="r">현지 환전</th><th class="r">세후 이자</th>${st.d && H ? '<th class="r">환율 가정</th>' : ''}<th class="r">남는 NZD</th></tr></thead><tbody>${rows}</tbody></table></div>
       <ul class="pnotes">${A.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
@@ -367,7 +378,7 @@
       });
       el.addEventListener('change', () => { st[key] = +el.value; save(); rtOut(true); });
     }
-    $('#rt-tax', box).addEventListener('change', (e) => { st.tax = +e.target.value; save(); renderAll(); $('#rt-tax')?.focus(); });
+    if (!root.FXTax) $('#rt-tax', box).addEventListener('change', (e) => { st.tax = +e.target.value; save(); renderAll(); $('#rt-tax')?.focus(); });
   }
 
   function rtTips(out, S, band) {
@@ -435,14 +446,15 @@
     const box = $('#ib-panel'); if (!box) return;
     const mk = mkt();
     if (!mk) { box.innerHTML = '<h2>📈 은행 이자 vs IBKR 예치금 이자</h2><p class="hint">환율을 불러오는 중…</p>'; return; }
-    const o = { N, I: R.ibkr, nav: st.nav, tax: st.tax }, X = rateOptions(st.amt, mk, o), by = (id) => X.find((x) => x.id === id);
+    const o = { N, I: R.ibkr, nav: st.nav, ...tOpt() }, X = rateOptions(st.amt, mk, o), by = (id) => X.find((x) => x.id === id), T = TX();
     const I = R.ibkr, usd = st.amt / mk.ru, nzd = st.amt / mk.rn, ib = by('ib_usd'), utd = by('usd_td'), ucall = by('usd_call'), ntd = by('nzd_td'), ncall = by('nzd_call'), inz = by('ib_nzd');
     const kPct = Math.round(((ib.rate / I.usd.rate) || 0) * 100);
-    const pk = parkCmp(mk, { N, I, nav: st.nav, tax: st.tax, conv: R.nz.conv, fx: I.fx }), pr = (id) => pk.rows.find((r) => r.id === id);
+    const pk = parkCmp(mk, { N, I, nav: st.nav, ...tOpt(), conv: R.nz.conv, fx: I.fx }), pr = (id) => pk.rows.find((r) => r.id === id);
     const from = (id) => { const r = pr(id); return r.never ? null : r.segs[0][0] <= pk.lo ? 0 : r.segs[0][0]; };
     const fUsd = from('usd'), fFx = from('usd_fx'), fNzd = from('nzd');
     const amtB = (v) => `<b>${esc(won(r3(v)))}(${us0(r3(v / mk.ru))})</b>`, upto = esc(won(pk.hi));
     let lead = `${esc(won(st.amt))}(약 ${us0(usd)})을 IBKR에 달러로 두면 실효 이자는 <b>${pc(ib.rate)}</b>예요(공시 ${pc(I.usd.rate)}의 ${kPct}%: 첫 US$1만은 이자가 없고 계좌 총자산이 US$10만 미만이면 그 비율만큼 깎여요).`
+      + (T.ibkr !== T.bank ? ` 세금은 은행 이자 ${T.bank}%, IBKR 이자 ${T.ibkr}%${T.ibkr === 0 ? '(과도기 거주자 해외 이자 면세)' : ''}로 달라서 아래는 모두 세후로 비교했어요.` : '')
       + ` <b>언제든 꺼내는 돈(파킹)끼리</b> 보면 IBKR 달러 이자가 NZ 은행 USD 외화통장보다 많아지는 건 ${fUsd === 0 ? '모든 금액이에요' : fUsd == null ? `${upto}까지 없어요` : `${amtB(fUsd)}부터예요`}.`;
     if (fFx === 0 && fUsd !== 0) lead += ` 다만 1년 뒤 NZD로 바꿀 돈이면 환전 비용 차이(NZ 은행 약 ${pc(R.nz.conv, 1)} 추정 vs IBKR 약 0.02%)가 이자 차이보다 커서 금액과 상관없이 IBKR이 더 남아요.`;
     else if (fFx != null && fFx !== fUsd) lead += ` 1년 뒤 NZD로 바꿀 돈이면 환전 비용까지 쳐서 ${amtB(fFx)}부터 IBKR이 더 남아요.`;
@@ -467,17 +479,17 @@
         <div class="rt-amtw"><label class="rt-amt">맡길 돈 (원)<input id="ib-amt" type="text" inputmode="numeric" autocomplete="off" data-num value="${Math.round(st.amt).toLocaleString('en-US')}"><small class="nb-amt-ko">${esc(won(st.amt))} · 약 ${us0(usd)} · ${nz0(nzd)}</small></label>
         <div class="rt-chips" role="group" aria-label="금액 빠르게 고르기">${CHIPS.map(([v, l]) => `<button type="button" data-rta="${v}" aria-pressed="${v === st.amt}">${l}</button>`).join('')}</div></div>
         <label class="rt-amt">IBKR에 함께 둘 주식 등 (US$)<input id="ib-nav" type="text" inputmode="numeric" autocomplete="off" data-num value="${Math.round(st.nav).toLocaleString('en-US')}"><small class="nb-amt-ko">총자산(NAV) 기준 감액에 들어가요</small></label>
-        <label class="rt-tx">이자 세율 (NZ)<select id="ib-tax">${TAXES.map(([v, l]) => `<option value="${v}"${v === st.tax ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${taxField('ib-tax')}
       </div>
       <div class="nb-kpis">${kpi(ib, 'IBKR 달러 현금', `공시 ${pc(I.usd.rate)} · 실효`)}${kpi(utd.rate >= ucall.rate ? utd : ucall, 'NZ 은행 USD 최고', `${esc((utd.rate >= ucall.rate ? utd : ucall).who || '')} ${utd.rate >= ucall.rate ? '1년 정기' : '외화통장'}`)}${kpi(ntd, 'NZD 1년 정기 최고', esc(ntd.who || ''))}${kpi(inz, 'IBKR NZD 현금', '기준금리 −2.5%p')}</div>
       <h3 class="nb-uh">언제든 꺼내는 돈(파킹)끼리: 얼마부터 IBKR이 나을까 <small>정기예금 빼고 · 원화 금액(로그 눈금) · 오른쪽 숫자 = IBKR이 나아지는 금액</small></h3>
       <div class="nb-ukey rt-key pk-key"><span class="nb-key"><i class="ib"></i>IBKR이 더 많음</span><span class="nb-key"><i class="bk"></i>은행이 더 많음</span><span class="nb-key"><i class="tick"></i>지금 금액 ${esc(won(st.amt))}</span></div>
       ${parkHtml(pk, mk)}
-      <p class="hint">IBKR 금리는 공식 페이지를 검색 결과로 확인한 값(${esc(I.usd.asof)})이고, NZ 은행 USD→NZD 환전 비용은 추정이에요. 이자는 같은 세율이라 세전 금리로 비교했어요(1년 환전 비교만 세후). 한국에서 보내는 비용은 빼고 달러가 이미 그곳에 있다고 본 비교예요. 보내는 비용까지는 '송금' 묶음의 송금 경로 시나리오에서 보세요. 'IBKR에 함께 둘 주식'을 넣으면 IBKR 쪽 금액 기준이 내려가요.</p>
-      <h3 class="nb-uh">${esc(won(st.amt))}을 1년 둘 때 <small>실효 연이율 · 세후 이자(세율 ${st.tax}%) · 높은 순</small></h3>
+      <p class="hint">IBKR 금리는 공식 페이지를 검색 결과로 확인한 값(${esc(I.usd.asof)})이고, NZ 은행 USD→NZD 환전 비용은 추정이에요. 이자는 세후로 비교했어요(${esc(taxTxt())} — 위 '🧾 이자 세율'). 한국에서 보내는 비용은 빼고 달러가 이미 그곳에 있다고 본 비교예요. 보내는 비용까지는 '송금' 묶음의 송금 경로 시나리오에서 보세요. 'IBKR에 함께 둘 주식'을 넣으면 IBKR 쪽 금액 기준이 내려가요.</p>
+      <h3 class="nb-uh">${esc(won(st.amt))}을 1년 둘 때 <small>실효 연이율(세전) · 세후 이자(${esc(taxTxt())}) · 세후 많은 순</small></h3>
       <div class="nb-ukey rt-key"><span class="nb-key"><i class="n"></i>NZD로 보관</span><span class="nb-key"><i class="u"></i>USD로 보관(환율 위험)</span><span class="nb-key"><i class="u rt-hz"></i>빗금 = 공식 페이지를 직접 확인 못 한 값</span></div>
       <div class="nb-grp">${bars}</div>
-      <h3 class="nb-uh">잔액별 실효 이자율 <small>IBKR은 잔액이 클수록 공시 금리에 가까워져요</small></h3>
+      <h3 class="nb-uh">잔액별 ${T.ibkr !== T.bank ? '세후 ' : ''}실효 이자율 <small>IBKR은 잔액이 클수록 공시 금리에 가까워져요${T.ibkr !== T.bank ? ` · ${esc(taxTxt())}를 뺀 값` : ''}</small></h3>
       <div class="nb-ukey">${Object.keys(OPT).map((id) => `<span class="nb-key"><i class="ln ${id.includes('usd') ? 'u' : 'n'}${DASH[id] === '2 4' ? ' dt' : DASH[id] ? ' ds' : ''}"></i>${esc(OPT[id][0])}</span>`).join('')}</div>
       <div class="nb-fig rt-cv" id="ib-curve"></div>
       <details class="vt"><summary>상품별 조건 표 (예금자 보호·세금·출금)</summary>${ibTable(X, mk)}</details>`;
@@ -487,7 +499,7 @@
     a.addEventListener('change', () => { const v = parse(a.value); if (v >= 100000) { st.amt = Math.min(v, 5e10); save(); renderAll(); $('#ib-amt')?.focus(); } });
     n.addEventListener('change', () => { st.nav = Math.max(0, Math.min(parse(n.value), 1e8)); save(); renderAll(); $('#ib-nav')?.focus(); });
     box.querySelectorAll('[data-rta]').forEach((b) => b.addEventListener('click', () => { st.amt = +b.dataset.rta; save(); renderAll(); }));
-    $('#ib-tax', box).addEventListener('change', (e) => { st.tax = +e.target.value; save(); renderAll(); $('#ib-tax')?.focus(); });
+    if (!root.FXTax) $('#ib-tax', box).addEventListener('change', (e) => { st.tax = +e.target.value; save(); renderAll(); $('#ib-tax')?.focus(); });
   }
 
   // 파킹끼리 금액 구간 띠: 원화 로그 눈금, IBKR 이 나은 구간만 색, 지금 금액 눈금, 마우스·손가락 위치의 금리 비교 툴팁
@@ -523,7 +535,7 @@
       if (f < 0 || f > 1) { hl.hidden = true; tip.hidden = true; return; }
       const v = r3(pk.lo * (pk.hi / pk.lo) ** f);
       hl.style.left = `${(e.clientX - p.left).toFixed(1)}px`; hl.hidden = false;
-      tip.innerHTML = `<b>${esc(won(v))} (≈ ${us0(v / mk.ru)})</b>${pk.rows.map((r) => { const a = r.at(v), w = a.ib - a.bank > 1e-9; return `<div><span>${esc(PKN[r.id][2])}</span><span>${a.unit === '%' ? `${pc(a.ib)} vs ${pc(a.bank)}` : `${sg(a.ib - a.bank)}`} → ${w ? 'IBKR' : '은행'}</span></div>`; }).join('')}`;
+      tip.innerHTML = `<b>${esc(won(v))} (≈ ${us0(v / mk.ru)}) · 세후</b>${pk.rows.map((r) => { const a = r.at(v), w = a.ib - a.bank > 1e-9; return `<div><span>${esc(PKN[r.id][2])}</span><span>${a.unit === '%' ? `${pc(a.ib)} vs ${pc(a.bank)}` : `${sg(a.ib - a.bank)}`} → ${w ? 'IBKR' : '은행'}</span></div>`; }).join('')}`;
       tip.hidden = false;
       const x = e.clientX - p.left, y = e.clientY - p.top;
       tip.style.left = `${Math.max(0, Math.min(x > p.width / 2 ? x - 252 : x + 12, p.width - 250))}px`;   // 오른쪽 절반이면 왼쪽에(오른쪽 숫자를 가리지 않게) tip.style.top = `${Math.max(0, Math.min(y + 14, p.height - 150))}px`;
@@ -538,8 +550,8 @@
       nzd_call: ['출금 조건 은행마다 다름(지정 계좌 등)', '예금자보호 NZ$10만(은행당)', 'RWT 원천징수', '언제든'],
       usd_td: ['최소 US$1만', '보호 안 됨(외화 예금)', 'RWT 원천징수 · 환차익 과세 가능', '만기'],
       usd_call: ['은행마다 최소 잔액·월 수수료', '보호 안 됨(외화 예금)', 'RWT 원천징수 · 환차익 과세 가능', '언제든(송금 수수료 별도)'],
-      ib_usd: [`첫 US$${I.usd.first.toLocaleString('en-US')} 0% · 총자산 US$10만 미만 감액`, '은행 예금 아님(DCS 대상 아님)', '원천징수 없이 직접 신고(확인 필요) · 환차익 과세 가능', `언제든 · 출금 월 ${I.wd.free}회 무료`],
-      ib_nzd: [`첫 NZ$${I.nzd.first.toLocaleString('en-NZ')} 0% · 총자산 감액`, '은행 예금 아님(DCS 대상 아님)', '원천징수 없이 직접 신고(확인 필요)', `언제든 · 이후 출금 NZ$${I.wd.nzd}`],
+      ib_usd: [`첫 US$${I.usd.first.toLocaleString('en-US')} 0% · 총자산 US$10만 미만 감액`, '은행 예금 아님(DCS 대상 아님)', 'NZ에서 미리 떼지 않음 → 연말 IR3 신고(과도기 거주자 4년 면세) · 환차익 과세 가능', `언제든 · 출금 월 ${I.wd.free}회 무료`],
+      ib_nzd: [`첫 NZ$${I.nzd.first.toLocaleString('en-NZ')} 0% · 총자산 감액`, '은행 예금 아님(DCS 대상 아님)', 'NZ에서 미리 떼지 않음 → 연말 IR3 신고(과도기 거주자 4년 면세)', `언제든 · 이후 출금 NZ$${I.wd.nzd}`],
     };
     const stOf = (x) => (x.id.startsWith('ib_') ? I[x.id === 'ib_usd' ? 'usd' : 'nzd'].st : x.id.startsWith('usd') ? x.st || 'ok' : 'ok');
     return `<div class="tbl"><table class="rt-tbl"><thead><tr><th>상품</th><th class="r">실효 연이율</th><th>조건</th><th>보호</th><th>세금</th><th>출금</th><th>확인</th></tr></thead><tbody>
@@ -554,9 +566,9 @@
     const W = fitW(box, 960), Hh = 240, m = { l: 40, r: 104, t: 12, b: 30 }, pw = W - m.l - m.r, ph = Hh - m.t - m.b;
     const xmax = Math.max(5e8, Math.ceil((st.amt * 1.2) / 1e8) * 1e8), n = 120, xs = [];
     for (let i = 1; i <= n; i++) xs.push((xmax * i) / n);
-    const o = { N, I: R.ibkr, nav: st.nav, tax: st.tax };
+    const o = { N, I: R.ibkr, nav: st.nav, ...tOpt() }, aft = o.taxIb !== o.tax, rv = (x) => (aft ? x.after : x.rate);
     const Ys = xs.map((v) => rateOptions(v, mk, o));
-    const ids = Object.keys(OPT), val = (i, id) => Ys[i].find((x) => x.id === id).rate;
+    const ids = Object.keys(OPT), val = (i, id) => rv(Ys[i].find((x) => x.id === id));
     const ymax = Math.ceil(Math.max(...ids.map((id) => Math.max(...xs.map((_, i) => val(i, id))))) + 0.5);
     const X = (v) => m.l + (v / xmax) * pw, Y = (p) => m.t + ph - (Math.max(0, p) / ymax) * ph;
     const path = (id) => xs.map((v, i) => `${i ? 'L' : 'M'}${X(v).toFixed(1)},${Y(val(i, id)).toFixed(1)}`).join('');
@@ -574,7 +586,7 @@
       <line x1="${X(cur)}" x2="${X(cur)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--muted)" stroke-dasharray="3 3"/>
       ${ids.map((id) => `<path d="${path(id)}" fill="none" stroke="${col(id)}" stroke-width="${id === 'ib_usd' ? 3 : 2}"${DASH[id] ? ` stroke-dasharray="${DASH[id]}"` : ''} stroke-linejoin="round"/>`).join('')}
       ${ends.map((e) => `<text class="lb${e.id === 'ib_usd' ? ' on' : ''}" x="${W - m.r + 6}" y="${e.y + 4}" style="font-size:11.5px">${esc(OPT[e.id][0].replace('1년 정기예금', '1년 정기').replace(' 현금', ''))} ${e.v.toFixed(e.v < 0.5 ? 2 : 2)}%</text>`).join('')}
-      <circle cx="${X(cur)}" cy="${Y(ci.find((x) => x.id === 'ib_usd').rate)}" r="5" fill="var(--c-usd)" stroke="var(--surface)" stroke-width="2"/>
+      <circle cx="${X(cur)}" cy="${Y(rv(ci.find((x) => x.id === 'ib_usd')))}" r="5" fill="var(--c-usd)" stroke="var(--surface)" stroke-width="2"/>
       <line class="hl" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" stroke="var(--ink)" style="display:none"/>
       <rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="transparent"/>
     </svg><div class="nb-tip" hidden></div>`;
@@ -584,7 +596,7 @@
       if (sx < m.l || sx > W - m.r) { hl.style.display = 'none'; tip.hidden = true; return; }
       const v = Math.max(1e6, Math.round((((sx - m.l) / pw) * xmax) / 1e6) * 1e6), q = rateOptions(v, mk, o);
       hl.setAttribute('x1', sx); hl.setAttribute('x2', sx); hl.style.display = '';
-      tip.innerHTML = `<b>${esc(won(v))} (≈ ${us0(v / mk.ru)})</b>${q.map((x) => `<div><span>${esc(OPT[x.id][0])}</span><span>${pc(x.rate)}</span></div>`).join('')}`;
+      tip.innerHTML = `<b>${esc(won(v))} (≈ ${us0(v / mk.ru)})${aft ? ' · 세후' : ''}</b>${q.map((x) => `<div><span>${esc(OPT[x.id][0])}</span><span>${pc(rv(x))}</span></div>`).join('')}`;
       tip.hidden = false;
       const left = (sx / W) * pt.width; tip.style.top = '8px'; tip.style.left = `${Math.min(Math.max(left + 12, 0), pt.width - 230)}px`;
     };
@@ -599,8 +611,8 @@
       cs.innerHTML = `${esc(won(st.amt))}${st.H ? `을 ${esc(HS.find((h) => h[0] === st.H)[1])} 둘 때` : '을 바로 쓸 때'} 가장 많이 남는 길 <b>${esc(nameOf(S[0], st.H)[0])}</b>(${sg(S[0].net)}) · 송금 비용만 가장 싼 길 <b>${esc(cn)}</b>(${pc(cheap[1].pct)})`;
     }
     if (ci) {
-      const I = R.ibkr, pk = parkCmp(mk, { N, I, nav: st.nav, tax: st.tax, conv: R.nz.conv, fx: I.fx }), r = pk.rows.find((x) => x.id === 'usd');
-      const ib = rateOptions(st.amt, mk, { N, I, nav: st.nav, tax: st.tax }).find((x) => x.id === 'ib_usd');
+      const I = R.ibkr, pk = parkCmp(mk, { N, I, nav: st.nav, ...tOpt(), conv: R.nz.conv, fx: I.fx }), r = pk.rows.find((x) => x.id === 'usd');
+      const ib = rateOptions(st.amt, mk, { N, I, nav: st.nav, ...tOpt() }).find((x) => x.id === 'ib_usd');
       ci.innerHTML = `IBKR 달러 실효 <b>${pc(ib.rate)}</b>(${esc(won(st.amt))}) · 파킹끼리 NZ 은행 외화통장보다 IBKR이 나은 건 ${r.never ? `${esc(won(pk.hi))}까지 없음` : r.segs[0][0] <= pk.lo ? '모든 금액' : `<b>${esc(won(r3(r.segs[0][0])))}부터</b>`}`;
     }
   }
@@ -608,6 +620,11 @@
     if (!R || !K || !N || !N.td) return;
     ibView(); rtView(); cards(); drawn = true;
   }
+  root.addEventListener('fx:tax', () => {
+    if (!drawn) return;
+    const a = document.activeElement, id = a && (a.id === 'rt-tax' || a.id === 'ib-tax') ? a.id : null;
+    renderAll(); if (id) document.getElementById(id)?.focus();
+  });
   // 은행 탭 묶음을 바꾸면: 숨어 있던 동안 그린 그래프 폭을 지금 화면에 맞춰 다시 그림
   root.addEventListener('bank:sub', (e) => { if (!drawn || document.body.dataset.view !== 'bank') return; const s = e.detail; if (s === 'usd' || s === 'all') ibView(); if (s === 'send' || s === 'all') rtView(); cards(); });
   function load() {
