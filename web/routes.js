@@ -69,19 +69,23 @@
     return b;
   }
   /** USD 를 NZ 은행에 H개월 둘 때 실효 연이율 최고: 외화 정기예금(최소액 충족) · 외화통장(최소액 미만 0%, 월 수수료 차감). 공식 확인(ok) 우선. kind 로 한쪽만 */
-  function bestUsdBank(rows, usd, H, kind) {
-    const c = [];
+  /**
+   * USD 잔액 usd 에서 가장 많이 남는 NZ 은행 USD 상품. kb = 은행 이자 세후 남는 비율(1 − 세율).
+   * rate = 수수료 뺀 세전 실효 연이율, after = 세후(세금은 이자에만, 월 수수료는 그대로 빠짐: 이자 × kb − 수수료). 세후 높은 곳을 고름
+   */
+  function bestUsdBank(rows, usd, H, kind, kb = 1) {
+    const c = [], pct = (v) => (usd > 0 ? (v / usd) * 100 : 0);
     for (const r of rows || []) {
       if (r.st === 'na') continue;
       if (r.call != null && kind !== 'td') {
         const gross = r.min != null && usd < r.min ? 0 : (usd * r.call) / 100, fee = r.fee ? (r.waive != null && usd > r.waive ? 0 : r.fee * 12) : 0;
-        c.push({ who: r.bank, kind: 'call', rate: usd > 0 ? ((gross - fee) / usd) * 100 : 0, nominal: r.call, st: r.st, min: r.min, fee: r.fee || 0 });
+        c.push({ who: r.bank, kind: 'call', rate: pct(gross - fee), after: pct(gross * kb - fee), nominal: r.call, st: r.st, min: r.min, fee: r.fee || 0, feeY: fee });
       }
       const k = UTD[H];
-      if (kind !== 'call' && k && r.td && r.td[k] != null && !(r.tdMin != null && usd < r.tdMin)) c.push({ who: r.bank, kind: 'td', rate: r.td[k], nominal: r.td[k], st: r.st, k, min: r.tdMin });
+      if (kind !== 'call' && k && r.td && r.td[k] != null && !(r.tdMin != null && usd < r.tdMin)) c.push({ who: r.bank, kind: 'td', rate: r.td[k], after: r.td[k] * kb, nominal: r.td[k], st: r.st, k, min: r.tdMin });
     }
     const ok = c.filter((x) => x.st === 'ok'), pool = ok.length ? ok : c;
-    return pool.length ? pool.reduce((a, b) => (b.rate > a.rate ? b : a)) : null;
+    return pool.length ? pool.reduce((a, b) => (b.after > a.after ? b : a)) : null;
   }
 
   /**
@@ -106,7 +110,7 @@
       const call = bestCall(o.N.sv), i2 = nzInt(C.nzd.amt, call);
       S.push({ id: 'nzd_call', cur: 'NZD', base: 'nzd', kr: C.nzd.kr, fee: C.nzd.fee, conv: 0, int: i2, fx: 0, w: call && { ...call, kind: 'call' }, final: C.nzd.amt + i2 });
     }
-    const ub = H ? bestUsdBank(rows, C.usd.amt, H) : null, i3 = ub ? ((C.usd.amt * ub.rate) / 100) * yr * keep : 0, e3 = C.usd.amt + i3, s3 = spend(e3, 'bank', u, P, d);
+    const ub = H ? bestUsdBank(rows, C.usd.amt, H, undefined, keep) : null, i3 = ub ? ((C.usd.amt * ub.after) / 100) * yr : 0, e3 = C.usd.amt + i3, s3 = spend(e3, 'bank', u, P, d);
     S.push({ id: 'usd_bank', cur: 'USD', base: 'usd', kr: C.usd.kr, fee: C.usd.fee, conv: s3.conv, int: i3 / u, fx: ((e3 / u) * d) / 100, w: ub, end: e3, final: s3.nzd });
     const i4 = ibU(C.ib.amt), e4 = C.ib.amt + i4, s4 = spend(e4, 'ibkr', u, P, d);
     S.push({ id: 'usd_ibkr', cur: 'USD', base: 'ib', kr: C.ib.kr, fee: C.ib.fee, conv: s4.conv, int: i4 / u, fx: ((e4 / u) * d) / 100, w: H ? { kind: 'ibkr', rate: ibRate(C.ib.amt), nominal: I.usd.rate } : null, end: e4, final: s4.nzd });
@@ -127,18 +131,20 @@
   /** 같은 원화 krw 를 1년 둘 때 상품별 실효 연이율·세후 이율(after)·세후 이자(NZ$), 세후 높은 순. o = { N, I, nav(US$), tax(%), taxIb, taxPie } */
   function rateOptions(krw, mk, o) {
     const u = mk.rn / mk.ru, nzd = krw / mk.rn, usd = krw / mk.ru, nav = usd + (o.nav || 0), I = o.I, rows = (o.N.usd && o.N.usd.rows) || [];
-    const td = bestTd(o.N.td, 12, nzd), call = bestCall(o.N.sv), utd = bestUsdBank(rows, usd, 12, 'td'), ucall = bestUsdBank(rows, usd, 0, 'call');
+    const K = keeps(o), td = bestTd(o.N.td, 12, nzd), call = bestCall(o.N.sv), utd = bestUsdBank(rows, usd, 12, 'td', K.b), ucall = bestUsdBank(rows, usd, 0, 'call', K.b);
     const tdAny = bestUsdBank(rows, 1e12, 12, 'td');   // 최소 금액 미달일 때 안내용
     const X = [
       { id: 'nzd_td', cur: 'NZD', rate: td ? td.rate : 0, who: td && td.who, row: td && td.row },
       { id: 'nzd_call', cur: 'NZD', rate: call ? call.rate : 0, who: call && call.who, row: call && call.row },
       { id: 'usd_td', cur: 'USD', rate: utd ? utd.rate : 0, who: (utd || tdAny || {}).who, min: (utd || tdAny || {}).min, below: !utd && !!tdAny, st: (utd || tdAny || {}).st },
-      { id: 'usd_call', cur: 'USD', rate: ucall ? ucall.rate : 0, who: ucall && ucall.who, nominal: ucall && ucall.nominal, st: ucall && ucall.st },
+      { id: 'usd_call', cur: 'USD', rate: ucall ? ucall.rate : 0, after: ucall ? ucall.after : 0, who: ucall && ucall.who, nominal: ucall && ucall.nominal, st: ucall && ucall.st, feeY: ucall ? ucall.feeY : 0 },
       { id: 'ib_usd', cur: 'USD', rate: usd > 0 ? (ibInt(usd, I.usd.rate, I.usd.first, nav, I.full) / usd) * 100 : 0, nominal: I.usd.rate, st: I.usd.st, k: Math.min(1, nav / I.full) },
       { id: 'ib_nzd', cur: 'NZD', rate: nzd > 0 ? (ibInt(nzd, I.nzd.rate, I.nzd.first, nav, I.full) / nzd) * 100 : 0, nominal: I.nzd.rate, st: I.nzd.st },
     ];
-    const K = keeps(o);
-    for (const x of X) { x.k = x.k ?? null; const kp = x.id.startsWith('ib_') ? K.i : K.of(x.row); x.tax = (1 - kp) * 100; x.after = x.rate * kp; x.year = (((x.cur === 'NZD' ? nzd : usd / u) * x.rate) / 100) * kp; }
+    for (const x of X) {   // 외화통장(usd_call)은 after 가 이미 세후(이자에만 세금, 월 수수료는 그대로)
+      x.k = x.k ?? null; const kp = x.id.startsWith('ib_') ? K.i : K.of(x.row);
+      x.tax = (1 - kp) * 100; if (x.after == null) x.after = x.rate * kp; x.year = ((x.cur === 'NZD' ? nzd : usd / u) * x.after) / 100;
+    }
     return X.sort((a, b) => b.after - a.after || b.rate - a.rate);
   }
   /** IBKR USD 실효 이율이 기준 이율 target 을 처음 넘는 USD 잔액(없으면 null). 다른 자산 nav 포함 */
@@ -166,13 +172,13 @@
     const call = bestCall(o.N.sv), park = bestPark(o.N.sv), P = { conv: o.conv, fx: o.fx };
     const ibU = (usd) => (usd > 0 ? (ibInt(usd, I.usd.rate, I.usd.first, usd + nav, I.full) / usd) * 100 : 0);
     const ibN = (nzd, usdNav) => (nzd > 0 ? (ibInt(nzd, I.nzd.rate, I.nzd.first, usdNav + nav, I.full) / nzd) * 100 : 0);
-    const bU = (usd) => bestUsdBank(rows, usd, 0, 'call');
+    const bU = (usd) => bestUsdBank(rows, usd, 0, 'call', K.b);   // 세후(월 수수료는 세금 안 깎임)
     const D = {
       // 모두 세후 이율(%) — 은행 이자·IBKR 이자 세율이 다를 수 있음(과도기 거주자는 IBKR 해외 이자 면세 등)
-      usd: (krw) => { const usd = krw / mk.ru, b = bU(usd); return { ib: ibU(usd) * K.i, bank: (b ? b.rate : 0) * K.b, who: b && b.who, unit: '%' }; },
+      usd: (krw) => { const usd = krw / mk.ru, b = bU(usd); return { ib: ibU(usd) * K.i, bank: b ? b.after : 0, who: b && b.who, unit: '%' }; },
       usd_fx: (krw) => {
-        const usd = krw / mk.ru, b = bU(usd), r = b ? b.rate : 0;
-        return { ib: spend(usd * (1 + (ibU(usd) / 100) * K.i), 'ibkr', u, P).nzd, bank: spend(usd * (1 + (r / 100) * K.b), 'bank', u, P).nzd, who: b && b.who, unit: 'NZ$' };
+        const usd = krw / mk.ru, b = bU(usd);
+        return { ib: spend(usd * (1 + (ibU(usd) / 100) * K.i), 'ibkr', u, P).nzd, bank: spend(usd * (1 + (b ? b.after : 0) / 100), 'bank', u, P).nzd, who: b && b.who, unit: 'NZ$' };
       },
       nzd: (krw) => ({ ib: ibU(krw / mk.ru) * K.i, bank: call ? call.rate * K.of(call.row) : 0, who: call && call.who, unit: '%' }),
       park: (krw) => ({ ib: ibU(krw / mk.ru) * K.i, bank: park ? park.rate * K.of(park.row) : 0, who: park && park.who, unit: '%' }),

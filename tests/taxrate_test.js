@@ -91,4 +91,17 @@ const P = {
 const s0 = F.scenarios(1e8, mk, P, { H: 12, tax: 33, d: 0, nav: 0, N, I }).S, s1 = F.scenarios(1e8, mk, P, { H: 12, tax: 33, taxIb: 0, d: 0, nav: 0, N, I }).S;
 const sid = (S, id) => S.find((s) => s.id === id);
 assert.ok(sid(s1, 'usd_ibkr').final > sid(s0, 'usd_ibkr').final && near(sid(s1, 'nzd_td').final, sid(s0, 'nzd_td').final) && near(sid(s1, 'usd_bank').final, sid(s0, 'usd_bank').final));
+// 월 수수료 있는 외화통장(BNZ 꼴): 세금은 이자에만 붙고 수수료는 그대로 빠짐 → 세후 = 이자 × (1 − 세율) − 수수료
+const feeRows = [{ bank: 'X', st: 'ok', call: 2, min: 10000, fee: 6.5, waive: 65000 }, { bank: 'Y', st: 'ok', call: 1.9, min: null, fee: 0 }];
+const fX = F.bestUsdBank([feeRows[0]], 50000, 0, 'call', 0.7);
+assert.ok(near(fX.rate, (1000 - 78) / 500) && near(fX.after, (700 - 78) / 500) && fX.feeY === 78, JSON.stringify(fX));
+let fb = F.bestUsdBank(feeRows, 50000, 0, 'call', 0.7);   // X 1.244% < Y 1.33%
+assert.ok(fb.who === 'Y' && near(fb.after, 1.33));
+fb = F.bestUsdBank(feeRows, 70000, 0, 'call', 0.7);       // 평균 잔액이 환급 기준을 넘으면 수수료 없음 → X 1.4%
+assert.ok(fb.who === 'X' && near(fb.after, 1.4) && fb.feeY === 0);
+assert.strictEqual(F.bestUsdBank(feeRows, 5000, 0, 'call', 0.7).who, 'Y', '최소 잔액 미만이면 이자 없이 수수료만');
+fb = F.bestUsdBank(feeRows, 50000, 0, 'call');            // 세율을 안 주면 예전처럼 세전
+assert.ok(near(fb.after, fb.rate));
+const fO = F.rateOptions(50000 * mk.ru, mk, { N: { ...N, usd: { rows: [feeRows[0]] } }, I, nav: 0, tax: 30 }).find((x) => x.id === 'usd_call');
+assert.ok(near(fO.after, (700 - 78) / 500) && near(fO.year, (50000 / (mk.rn / mk.ru)) * fO.after / 100), JSON.stringify(fO));
 console.log('taxrate ok');
