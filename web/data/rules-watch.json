@@ -10,10 +10,9 @@
   "kind": "일부개정",
   "seq": "2100000289072"
  },
- "checked": "2026-12-19",
- "fails": 1,
- "tried": "2026-12-20",
+ "checked": "2026-12-21",
+ "fails": 0,
+ "tried": "2026-12-21",
  "reviewed_no": "2026-117",
- "reviewed_on": "2026-12-09",
- "error": "URLError: <urlopen error timed out>"
+ "reviewed_on": "2026-12-09"
 }
