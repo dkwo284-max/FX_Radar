@@ -240,7 +240,8 @@
       const first = document.querySelector('[data-tab="send"]'), lg = $('#lg-panel');
       const a = document.createElement('section'); a.className = 'panel'; a.dataset.tab = 'send'; a.id = 'lm-panel'; a.setAttribute('aria-label', '연간 송금 한도');
       const b = document.createElement('section'); b.className = 'panel'; b.dataset.tab = 'log'; b.id = 'mg-panel'; b.setAttribute('aria-label', '이주 자금 점검');
-      first?.parentNode.insertBefore(a, first); lg?.parentNode.insertBefore(b, lg);
+      const how = $('#how-panel'); if (how) how.after(a); else first?.parentNode.insertBefore(a, first);   // 한도는 '어떻게 나눠 보낼까' 다음
+      lg?.parentNode.insertBefore(b, lg);
     }
     const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([R ? R : get('data/remit-rules.json'), W ? W : get('data/rules-watch.json')]).then(([r, w]) => { R = r; W = w; renderAll(); });

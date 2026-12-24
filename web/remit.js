@@ -1,4 +1,4 @@
-// 내 송금 성적표 · 정기 송금 분할 계획 — AI 없음. 기록·계획은 이 기기(localStorage)에만 저장.
+// 내 송금 성적표 · 매달 나눠 보내기 — AI 없음. 기록·계획은 이 기기(localStorage)에 저장하고, 코드를 연결하면 그 코드에도 저장(sync.js).
 // 시장 환율은 fx.json 의 ECB 기준환율(series.KRW = NZD 1 의 원화). 실제 은행·업체 환율은 마진이 있어 보통 시장보다 불리합니다.
 (function () {
   'use strict';
@@ -8,6 +8,7 @@
   const won = (v) => `${Math.round(v).toLocaleString('ko-KR')}원`;
   const LOG = 'fx.remits', PLAN = 'fx.remitPlan';
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Pacific/Auckland' });
+  const raw = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (e) { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } window.FXSync?.saved(k); };   // 코드 연결 시 서버에도 저장
   let D = null;
@@ -57,7 +58,7 @@
         <span>내 평균 ${f2(my)}원 · 같은 기간(${esc(from.slice(2))}~) 시장 평균 ${mk ? f2(mk) : '—'}원</span>
         <span>${better == null ? '' : better ? `시장 평균보다 ${diff}% 유리하게 보냈어요` : `시장 평균보다 ${diff}% 불리 (은행·업체 마진 포함)`}${pav == null ? '' : ` · 보낸 날의 1년 중 위치 평균 ${Math.round(pav)}% ${dir === 'nz2kr' ? '(높을수록 좋음)' : '(낮을수록 좋음)'}`}</span></div>`;
     }).join('');
-    box.innerHTML = `<h2>내 송금 성적표 <span class="hint">이 기기에만 저장</span></h2>
+    box.innerHTML = `<h2>내 송금 성적표 <span class="hint">${raw('fx.code') ? '연결한 코드에 저장' : '이 기기에만 저장'}</span></h2>
       <div class="calc rm-form">
         <label>날짜<input id="rm-d" type="date" value="${today()}"></label>
         <label>방향<select id="rm-dir"><option value="kr2nz">KRW → NZD</option><option value="nz2kr">NZD → KRW</option></select></label>
@@ -85,44 +86,40 @@
   }
   const changed = () => window.dispatchEvent(new Event('fx:remits'));
 
-  // ── 2) 정기 송금 분할 계획 ──
+  // ── 2) 매달 나눠 보내기(3개월 계획) ── 방향·금액은 맨 위 막대(send.js), 앞당길지 미룰지는 결론 하나(decide.js)에서 정한다.
+  // 저장한 계획은 사용자가 바꾸기 전까지 그대로 두고, 저장 전에는 위 금액으로 미리보기만 한다.
+  const SHIFT = { now: 0.5, half: 0.25, early: 0.25, even: 0, later: -0.25, urgent: -0.25, wait: -0.5 };   // 이번 달 몫을 더하고 빼는 정도
+  const amtS = (dir, a) => (dir === 'kr2nz' ? (window.NumFmt && NumFmt.ko(a)) || won(a) : `NZ$${a.toLocaleString('en-NZ')}`);
   function plan() {
-    const box = $('#rp-panel'); if (!box) return;
-    const lean = D.downside?.pairs?.NZD?.lean;
-    let prof = {}; try { prof = JSON.parse(localStorage.getItem('hub.profile') || '{}') || {}; } catch (e) { /* 무시 */ }
-    const P = load(PLAN, { amt: prof.remit || 0, dir: 'kr2nz', day: 25 });
-    const amt = +P.amt || 0, dir = P.dir, last = D.pairs.KRW.last;
-    const p1 = lean?.['1개월']?.p_up, p3 = lean?.['3개월']?.p_up;
-    const pos = pos1y(D.pairs.KRW.date, last);
-    // NZD/KRW 가 오를 확률: KRW→NZD(원화로 NZD 사기)는 오르면 불리 → 오를 확률이 높으면 이번 달에 더, NZD→KRW 는 반대
-    const upBad = dir === 'kr2nz';
-    const lean1 = p1 == null ? 0 : (p1 - 50) / 50 * (upBad ? 1 : -1);   // +: 지금 더 보내는 쪽
-    const posAdj = pos == null ? 0 : ((upBad ? 50 - pos : pos - 50) / 50) * 0.5;   // 1년 중 유리한 구간이면 +
-    const tilt = Math.max(-0.5, Math.min(0.5, lean1 * 0.6 + posAdj));
-    const shares = [1 + tilt, 1, 1 - tilt];   // 3개월(이번 달 몫+다음 두 달) 중 이번 달 비중 조정, 합계는 3배 그대로
-    const now = new Date(), mon = (k) => { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + k, Math.min(28, P.day || 25))); return d.toISOString().slice(0, 10); };
-    let sched = shares.map((s, k) => ({ d: mon(k), a: Math.round(amt * s / 10000) * 10000, cut: 0 }));
+    const box = $('#rp-panel'); if (!box || !window.FXSend) return;
+    const P = load(PLAN, {}) || {}, S = window.FXSend.get(), topDir = S.dir === 'nz' ? 'kr2nz' : 'nz2kr';
+    const saved = +P.amt > 0 && (P.dir === 'kr2nz' || P.dir === 'nz2kr');
+    const amt = saved ? +P.amt : S.amt, dir = saved ? P.dir : topDir, day = P.day || 25, last = D.pairs.KRW.last, unit = dir === 'kr2nz' ? 10000 : 10;
+    const C = window.FXDecide.of(D, dir === 'kr2nz' ? 'nz' : 'kr', 'mid'), tilt = SHIFT[C.act] || 0;
+    const shares = [1 + tilt, 1, 1 - tilt];   // 3개월 중 이번 달 비중만 조정, 합계는 3배 그대로
+    const now = new Date(), mon = (k) => { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + k, Math.min(28, day))); return d.toISOString().slice(0, 10); };
+    const late = mon(0) < today() ? 1 : 0, first = late ? '다음 달' : '이번 달';   // 이번 달 보내는 날이 지났으면 다음 달부터 3개월
+    let sched = shares.map((s, k) => ({ d: mon(k + late), a: Math.round(amt * s / unit) * unit, cut: 0 }));
     // 원화로 보내는 계획은 남은 연간 한도(미화 → 지금 환율 원화)를 넘지 않게 자름. 달력 연도 기준이면 내년 몫은 새 한도
     const LS = window.FXLimit?.st;
     if (dir === 'kr2nz' && LS) sched = window.FXLimit.capSchedule(sched, LS, new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }));
     const cutSum = sched.reduce((a, x) => a + x.cut, 0);
-    // 추세 차트(전망 탭)에 예정일을 표시하도록 알림
-    window.FXPlanSched = amt ? { dir, sched: sched.filter((x) => x.a > 0).map((x) => ({ d: x.d, a: x.a })) } : null;
+    // 추세 차트(전망 탭)에 예정일을 표시하도록 알림 — 저장한 계획만
+    window.FXPlanSched = saved ? { dir, sched: sched.filter((x) => x.a > 0).map((x) => ({ d: x.d, a: x.a })) } : null;
     window.dispatchEvent(new Event('fx:plan'));
-    const why = [p1 == null ? '' : `1개월 뒤 NZD/KRW 가 지금보다 높을 확률 ${p1}%${p3 != null ? `(3개월 ${p3}%)` : ''}`, pos == null ? '' : `지금 환율은 1년 중 ${Math.round(pos)}% 위치`].filter(Boolean).join(' · ');
-    const verdict = Math.abs(tilt) < 0.1 ? '균등하게 나눠 보내기' : tilt > 0 ? `이번 달에 ${Math.round(tilt * 100)}% 더 보내기 (앞당기기)` : `이번 달은 ${Math.round(-tilt * 100)}% 덜 보내고 뒤로 미루기`;
-    box.innerHTML = `<h2>정기 송금 분할 계획 <span class="hint">3개월 단위</span></h2>
-      <div class="calc">
-        <label>방향<select id="rp-dir"><option value="kr2nz"${dir === 'kr2nz' ? ' selected' : ''}>KRW → NZD (원화로 보냄)</option><option value="nz2kr"${dir === 'nz2kr' ? ' selected' : ''}>NZD → KRW (NZD로 보냄)</option></select></label>
-        <label>매달 보낼 금액 (${dir === 'kr2nz' ? '원' : 'NZD'})<input id="rp-amt" type="text" inputmode="decimal" value="${amt ? amt.toLocaleString('ko-KR') : ''}" placeholder="${dir === 'kr2nz' ? '예: 3,000,000' : '예: 2,000'}" data-num></label>
-        <label>매달 보내는 날<input id="rp-day" type="number" min="1" max="28" value="${P.day || 25}" inputmode="numeric"></label>
-      </div>
-      ${amt ? `<div class="rm-card ${Math.abs(tilt) < 0.1 ? '' : 'good'}"><b>제안: ${verdict}</b><span>${esc(why)}</span></div>
-      <div class="tbl"><table><thead><tr><th>예정일</th><th class="r">금액</th><th class="r">지금 환율로 받는 돈(추정)</th></tr></thead><tbody>${sched.map((x) => `<tr><td>${esc(x.d)}</td><td class="r num">${dir === 'kr2nz' ? won(x.a) : 'NZ$' + x.a.toLocaleString('en-NZ')}${x.cut ? `<small class="down"> (한도로 −${won(x.cut)})</small>` : ''}</td><td class="r num">${dir === 'kr2nz' ? 'NZ$' + Math.round(x.a / last).toLocaleString('en-NZ') : won(x.a * last)}</td></tr>`).join('')}</tbody></table></div>
+    const verdict = !tilt ? '균등하게 나눠 보내기' : tilt > 0 ? `${first}에 ${Math.round(tilt * 100)}% 더 보내기 (앞당기기)` : `${first}은 ${Math.round(-tilt * 100)}% 덜 보내고 뒤로 미루기`;
+    const same = saved && P.dir === topDir && +P.amt === S.amt, to = dir === 'kr2nz' ? '뉴질랜드로' : '한국으로';
+    box.innerHTML = `<h3>매달 ${esc(amtS(dir, amt))}씩 ${to} 보낸다면 <span class="hint">3개월 계획${saved ? ' · 저장됨' : ' 미리보기'}</span></h3>
+      <div class="rm-card ${tilt > 0 ? 'good' : ''}"><b>제안: ${verdict}</b><span>${esc(C.why)}</span></div>
+      <div class="tbl"><table><thead><tr><th>예정일</th><th class="r">보낼 돈</th><th class="r">받는 돈 (지금 환율)</th></tr></thead><tbody>${sched.map((x) => `<tr><td>${esc(x.d)}</td><td class="r num">${dir === 'kr2nz' ? won(x.a) : 'NZ$' + x.a.toLocaleString('en-NZ')}${x.cut ? `<small class="down"> (한도로 −${won(x.cut)})</small>` : ''}</td><td class="r num">${dir === 'kr2nz' ? 'NZ$' + Math.round(x.a / last).toLocaleString('en-NZ') : won(x.a * last)}</td></tr>`).join('')}</tbody></table></div>
       ${cutSum ? `<div class="rm-card bad"><b>연간 한도 때문에 ${won(cutSum)}을 뺐어요</b><span>남은 무증빙 한도 US$${Math.round(LS.rem).toLocaleString('en-US')}(지금 환율 ${won(LS.remKRW)}) 안으로 맞췄어요. 뺀 금액은 ${LS.mode === 'calendar' ? '1월 1일 이후로 미루거나' : '기간이 지나 한도가 풀린 뒤 보내거나'} 증빙 송금(유학비·해외이주비 등)으로 보내야 해요.</span></div>` : ''}
-      <p class="hint">예정일이 되면 My Hub '내 알림'에 떠요(이 기기). 3개월 합계는 그대로 두고 이번 달 몫만 확률·1년 중 위치에 따라 ±50% 안에서 조정해요. 확률은 '전망' 탭의 과거 패턴 기반 추정치로 맞는다는 보장이 없어요 — 참고용이에요.</p>`
-      : `<p class="hint">매달 보낼 금액을 넣으면 '전망' 탭의 오를·내릴 확률과 1년 중 위치로 이번 달 몫을 앞당길지 미룰지 3개월 계획을 짜 줘요. My Hub 프로필의 '매달 송금 계획'이 있으면 자동으로 채워요.</p>`}`;
-    store(PLAN, { ...P, amt, dir, next: amt ? sched.find((x) => x.d >= today())?.d || sched[1].d : '', nextAmt: amt ? (sched.find((x) => x.d >= today()) || sched[1]).a : 0, verdict: amt ? verdict : '' });
+      <div class="hm-go" style="align-items:flex-end"><label for="rp-day" style="width:120px">매달 보내는 날<input id="rp-day" type="number" min="1" max="28" value="${day}" inputmode="numeric"></label>
+        ${saved ? `${same ? '' : `<button type="button" id="rp-use" class="pri">위 금액(${esc(amtS(topDir, S.amt))}, ${topDir === 'kr2nz' ? '뉴질랜드로' : '한국으로'})으로 바꾸기</button>`}<button type="button" id="rp-del">계획 지우기</button>` : '<button type="button" id="rp-save" class="pri">이 계획 저장하기</button>'}</div>
+      <p class="hint">${saved ? "예정일이 되면 My Hub '내 알림'에 떠요." : "저장하면 예정일에 My Hub '내 알림'에 떠요. 금액과 방향은 맨 위에서 바꿔요."} 3개월 합계는 그대로 두고 첫 달 몫만 위 결론에 맞춰 25~50% 옮기는 단순한 규칙이에요. 맞는다는 보장은 없어요.</p>`;
+    if (!saved) return;
+    // 허브 알림용 값(다음 예정일·금액·제안)만 새로 적는다. 바뀐 게 없으면 저장하지 않음
+    const nx = sched.find((x) => x.d >= today()) || sched[1], n = { ...P, amt, dir, day, next: nx.d, nextAmt: nx.a, verdict };
+    if (JSON.stringify(n) !== JSON.stringify(P)) store(PLAN, n);
   }
 
   const num = (v) => parseFloat(String(v || '').replace(/[^\d.]/g, '')) || 0;
@@ -133,29 +130,28 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(x.d) || !(x.a > 0) || !(x.r > 100 && x.r < 3000)) { $('#rm-msg').textContent = '날짜·금액·환율(100~3000)을 확인해 주세요'; return; }
       store(LOG, [...load(LOG, []), x]); report(); changed(); return;
     }
+    if (e.target.id === 'rp-save' || e.target.id === 'rp-use') {
+      const S = window.FXSend.get(); store(PLAN, { ...load(PLAN, {}), amt: S.amt, dir: S.dir === 'nz' ? 'kr2nz' : 'nz2kr' }); plan(); changed(); return;
+    }
+    if (e.target.id === 'rp-del') { store(PLAN, { amt: 0, dir: 'kr2nz', day: load(PLAN, {}).day || 25, next: '', nextAmt: 0, verdict: '' }); plan(); changed(); return; }
     const del = e.target.closest('[data-rmdel]');
     if (del) { const L = load(LOG, []).sort((a, b) => b.d.localeCompare(a.d)); L.splice(+del.dataset.rmdel, 1); store(LOG, L); report(); changed(); }
   });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'rm-dir') { const k = $('#rm-kr'); if (k) k.hidden = e.target.value !== 'kr2nz'; return; }
-    if (!['rp-dir', 'rp-amt', 'rp-day'].includes(e.target.id)) return;
-    const P = load(PLAN, {});
-    if (e.target.id === 'rp-dir') { P.dir = e.target.value; P.amt = 0; }
-    if (e.target.id === 'rp-amt') P.amt = num(e.target.value);
-    if (e.target.id === 'rp-day') P.day = Math.max(1, Math.min(28, +e.target.value || 25));
-    store(PLAN, P); plan(); changed();
+    if (e.target.id !== 'rp-day') return;
+    store(PLAN, { ...load(PLAN, {}), day: Math.max(1, Math.min(28, +e.target.value || 25)) }); plan(); changed();
   });
-  window.addEventListener('fx:limit', () => { if (D) plan(); });
+  ['fx:limit', 'fx:send'].forEach((ev) => window.addEventListener(ev, () => { if (D) plan(); }));
   window.addEventListener('fx:sync', () => { if (D) { report(); plan(); } });   // 코드 바꿈·서버에서 받아옴
 
   function mount(d) {
     D = d;
     if (!D?.series?.KRW) return;
-    if (!$('#rp-panel')) {
-      const sp = $('#planner'), lg = $('#lg-panel');
-      const a = document.createElement('section'); a.className = 'panel'; a.dataset.tab = 'send'; a.id = 'rp-panel'; a.setAttribute('aria-label', '정기 송금 분할 계획');
-      const b = document.createElement('section'); b.className = 'panel'; b.dataset.tab = 'log'; b.id = 'rm-panel'; b.setAttribute('aria-label', '내 송금 성적표');
-      sp?.parentNode.insertBefore(a, sp); lg?.parentNode.insertBefore(b, lg);
+    if (!$('#rm-panel')) {
+      const lg = $('#lg-panel'), b = document.createElement('section');
+      b.className = 'panel'; b.dataset.tab = 'log'; b.id = 'rm-panel'; b.setAttribute('aria-label', '내 송금 성적표');
+      lg?.parentNode.insertBefore(b, lg);
     }
     report(); plan();
   }

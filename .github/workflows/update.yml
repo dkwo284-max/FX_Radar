@@ -7,6 +7,11 @@ on:
     - cron: "37 16 * * *"
     - cron: "7 20 * * *"
   workflow_dispatch:
+    inputs:
+      probe:
+        description: "기준금리 읽기 점검(이미 결과를 아는 회의로 시험)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: [web/**, config.json, scripts/**]
@@ -34,6 +39,14 @@ jobs:
       - run: node tests/nzbanks_test.js
       - run: node tests/routes_test.js
       - run: node tests/taxrate_test.js
+      - run: node tests/decide_test.js
+      - name: Check policy rates (기준금리 공식 통계·보도 확인, 실패해도 계속)
+        continue-on-error: true
+        run: python scripts/cb_rates.py
+      - name: Probe policy-rate readers (수동 실행에서 점검을 고를 때만)
+        if: ${{ inputs.probe }}
+        continue-on-error: true
+        run: python scripts/cb_rates.py --probe
       - name: Build fx.json
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -53,6 +66,7 @@ jobs:
           git config user.name "fx-radar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add web/data/fx.json
+          [ -f web/data/cb-auto.json ] && git add web/data/cb-auto.json
           [ -f web/data/kr-quotes.json ] && git add web/data/kr-quotes.json
           [ -f web/data/rules-watch.json ] && git add web/data/rules-watch.json
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi

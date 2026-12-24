@@ -1,4 +1,4 @@
-// 큰돈 송금 플래너: 한국 → 뉴질랜드 (기본 ₩10억). AI 없음. 환율은 fx.json 의 ECB 기준환율을 쓰고,
+// 큰돈·서류: 한국 → 뉴질랜드. 금액은 맨 위 막대(send.js). AI 없음. 환율은 fx.json 의 ECB 기준환율을 쓰고,
 // 경로별 비용은 '예시 가정'으로 시작해 사용자가 실제 은행 고시·우대율로 바꿔 넣는다(이 브라우저에만 저장).
 (function () {
   'use strict';
@@ -55,7 +55,7 @@
       cost: { spread: 0.4, feeKRW: 5000, feeNZD: 15 } },
   ];
 
-  let st = { amount: 1000000000, purpose: 'emig', splits: 1, months: 6, cost: {} };
+  let st = { purpose: 'emig', splits: 1, cost: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = { ...st, ...s }; } catch (e) { /* 저장 불가 */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 저장 불가 */ } };
   const C = (r) => ({ ...r.cost, ...(st.cost[r.id] || {}) });
@@ -71,15 +71,20 @@
   function render(D) {
     const box = $('#planner');
     if (!box || !D) return;
-    const rate = D.pairs.KRW.last, pct = D.pairs.KRW.pct1y;
-    const ideal = st.amount / rate;
+    const S = window.FXSend.get(), amount = S.krw, rate = D.pairs.KRW.last;
+    if (S.dir !== 'nz') {
+      box.innerHTML = '<h3>큰돈 보내기와 서류</h3><p class="hint">여기에는 한국에서 뉴질랜드로 큰돈을 보낼 때의 경로·서류가 있어요.</p><div class="hm-go"><button type="button" class="pri" data-send-dir="nz">뉴질랜드로 보내기로 바꾸기</button></div>';
+      return;
+    }
+    const old = st.amount > 0 && st.amount !== 1e9 && st.amount !== amount ? st.amount : 0;   // 예전에 이 화면에만 넣어 둔 금액
+    const ideal = amount / rate;
     const P = PURPOSE[st.purpose];
     const rows = ROUTES.map((r) => {
       const n = r.id === 'smallremit' ? Math.max(st.splits, 1) : st.splits;
-      const per = st.amount / n;
+      const per = amount / n;
       const got = received(r, per, rate) * n;
       const capKRW = window.FXLimit?.st?.remKRW ?? 100000 / (D.pairs.USD?.last || 0.6) * rate; // 올해 남은 무증빙 한도(한도 미터) — 없으면 미화 10만 달러의 원화 환산(대략)
-      const blocked = r.id === 'smallremit' && st.amount > capKRW;
+      const blocked = r.id === 'smallremit' && amount > capKRW;
       const fit = r.fits.includes(st.purpose);
       return { r, got, loss: ideal - got, blocked, fit, capKRW };
     });
@@ -87,24 +92,12 @@
     const best = ok.length ? ok.reduce((a, b) => (b.got > a.got ? b : a)) : null;
     const safest = ok[0] || null;
 
-    // 분할 시뮬레이터: 환율이 지금 대비 -5% ~ +5% 사이에서 움직일 때 받는 NZD 범위 (선택한 경로 기준)
-    const route = safest ? safest.r : ROUTES[0];
-    const scen = [-5, -2.5, 0, 2.5, 5].map((m) => {
-      const r2 = rate * (1 + m / 100);
-      return { m, one: received(route, st.amount, r2) };
-    });
-    const split = st.splits > 1;
-    // 분할: 환율이 기간 동안 한 방향으로 고르게 ±5% 움직인다고 가정하면 평균 적용 환율은 약 ±2.5% — 회당 수수료는 횟수만큼
-    const splitGot = (m) => received(route, st.amount / st.splits, rate * (1 + m / 100)) * st.splits;
-    const avgRange = split ? [splitGot(2.5), splitGot(-2.5)] : null;
-
     box.innerHTML = `
-      <h2>큰돈 송금 플래너 <span class="hint">한국 → 뉴질랜드</span></h2>
+      <h3>큰돈 보내기와 서류 <span class="hint">${NumFmt.ko(amount) || won(amount)} · 한국 → 뉴질랜드</span></h3>
+      ${old ? `<div class="hm-go"><button type="button" id="p-old">전에 여기 넣은 금액 ${esc(NumFmt.ko(old) || won(old))}으로 보기</button></div>` : ''}
       <div class="calc">
-        <label for="p-amt">보낼 금액 (원)<input id="p-amt" type="text" value="${NumFmt.fmt(st.amount)}" inputmode="numeric" autocomplete="off"><small class="hint" id="p-amt-ko">${NumFmt.ko(st.amount)}</small></label>
         <label for="p-pur">송금 목적<select id="p-pur">${Object.entries(PURPOSE).map(([k, v]) => `<option value="${k}"${k === st.purpose ? ' selected' : ''}>${esc(v.l)}</option>`).join('')}</select></label>
-        <label for="p-spl">나눠 보낼 횟수<input id="p-spl" type="number" min="1" max="24" step="1" value="${st.splits}"></label>
-        <label for="p-mon">기간 (개월)<input id="p-mon" type="number" min="1" max="24" step="1" value="${st.months}"></label>
+        <label for="p-spl">몇 번에 나눠 보낼지 (수수료 계산)<input id="p-spl" type="number" min="1" max="24" step="1" value="${st.splits}" inputmode="numeric"></label>
       </div>
       <div class="sigs">
         <div class="sig g"><span class="hint">가장 안전한 경로 (추천)</span><b>${safest ? esc(safest.r.l) : '해당 경로 없음'}</b><span class="hint">${safest ? `받는 금액 약 ${nzd(safest.got)} · 비용 약 ${nzd(safest.loss)}` : '목적에 맞는 경로가 없습니다'}</span></div>
@@ -121,21 +114,15 @@
 
       <details class="pdet"><summary>비용 가정 바꾸기</summary>
         <p class="hint">스프레드는 기준환율 대비 실제 적용 환율 차이(%)입니다. 은행 전신환 매도율과 우대율을 보고 넣으세요. 중개·수취 수수료는 받는 쪽에서 빠지는 금액(NZ$)입니다.</p>
-        <div class="tbl"><table><thead><tr><th>경로</th><th>스프레드 %</th><th>2차 환전 %</th><th>보내는 수수료 (원)</th><th>중개·수취 (NZ$)</th></tr></thead><tbody>
-          ${ROUTES.map((r) => { const c = C(r); return `<tr><td>${esc(r.l)}</td>
-            <td><input data-c="${r.id}:spread" type="number" step="0.05" min="0" max="5" value="${c.spread}"></td>
-            <td>${r.cost.spread2 != null ? `<input data-c="${r.id}:spread2" type="number" step="0.05" min="0" max="5" value="${c.spread2}">` : '—'}</td>
-            <td><input data-c="${r.id}:feeKRW" type="text" inputmode="numeric" autocomplete="off" value="${NumFmt.fmt(c.feeKRW)}"></td>
-            <td><input data-c="${r.id}:feeNZD" type="number" step="5" min="0" value="${c.feeNZD}"></td></tr>`; }).join('')}
+        <div class="tbl"><table class="rt"><thead><tr><th>경로</th><th>스프레드 %</th><th>2차 환전 %</th><th>보내는 수수료 (원)</th><th>중개·수취 (NZ$)</th></tr></thead><tbody>
+          ${ROUTES.map((r) => { const c = C(r), n = esc(r.l), f = (k, l, a) => `<input data-c="${r.id}:${k}" aria-label="${n} ${l}" ${a}>`; return `<tr><td class="rt-name">${n}</td>
+            <td data-l="스프레드 %">${f('spread', '스프레드 %', `type="number" step="0.05" min="0" max="5" inputmode="decimal" value="${c.spread}"`)}</td>
+            <td data-l="2차 환전 %">${r.cost.spread2 != null ? f('spread2', '2차 환전 %', `type="number" step="0.05" min="0" max="5" inputmode="decimal" value="${c.spread2}"`) : '—'}</td>
+            <td data-l="보내는 수수료 (원)">${f('feeKRW', '보내는 수수료 (원)', `type="text" inputmode="numeric" autocomplete="off" value="${NumFmt.fmt(c.feeKRW)}"`)}</td>
+            <td data-l="중개·수취 (NZ$)">${f('feeNZD', '중개·수취 (NZ$)', `type="number" step="5" min="0" inputmode="decimal" value="${c.feeNZD}"`)}</td></tr>`; }).join('')}
         </tbody></table></div>
         <button type="button" id="p-reset">가정 되돌리기</button>
       </details>
-
-      <h3 class="ph">분할 송금 시뮬레이터 <span class="hint">${esc(route.l)} 기준</span></h3>
-      <p class="hint">지금 NZD/KRW는 1년 중 ${pct >= 50 ? `상위 ${Math.max(1, Math.round(100 - pct))}%` : `하위 ${Math.max(1, Math.round(pct))}%`}입니다. 원화를 NZD로 바꾸는 쪽은 환율이 낮을수록 유리합니다.</p>
-      <div class="tbl"><table><thead><tr><th>환율 변화</th>${scen.map((s) => `<th class="r">${s.m > 0 ? '+' : ''}${s.m}%</th>`).join('')}</tr></thead><tbody>
-        <tr><td>한 번에 전액</td>${scen.map((s) => `<td class="r num">${nzd(s.one)}</td>`).join('')}</tr></tbody></table></div>
-      <p class="hint">${split ? `${st.splits}번으로 ${st.months}개월에 나눠 보내면: 환율이 그동안 한 방향으로 고르게 ±5% 움직인다고 가정할 때 받는 금액은 ${nzd(avgRange[0])} ~ ${nzd(avgRange[1])} (한 번에 보내면 ${nzd(scen[4].one)} ~ ${nzd(scen[0].one)}). 결과의 폭이 줄어드는 대신 회당 고정 수수료가 ${st.splits}번 붙습니다.` : '나눠 보낼 횟수를 2 이상으로 바꾸면 분할했을 때의 결과 폭을 함께 보여 드립니다.'} 환율 방향을 예측하지 않으며, 과거 위치만 참고합니다.</p>
 
       <h3 class="ph">단계별 체크리스트 <span class="hint">${esc(P.l)}</span></h3>
       <p class="hint">${esc(P.route)}</p>
@@ -153,12 +140,9 @@
       <p class="hint">이 화면은 공식 안내와 은행 자료를 요약한 참고용 계획 도구이며 법률·세무 자문이 아닙니다. 실제 송금 전 지정 은행과 세무 전문가에게 확인하세요.</p>`;
 
     const num = (id, f) => $(id).addEventListener('change', (e) => { f(NumFmt.parse(e.target.value)); save(); render(D); });
-    NumFmt.attach($('#p-amt'));
-    $('#p-amt').addEventListener('input', (e) => { $('#p-amt-ko').textContent = NumFmt.ko(NumFmt.parse(e.target.value)); });
     box.querySelectorAll('[data-c$=":feeKRW"]').forEach((el) => NumFmt.attach(el));
-    num('#p-amt', (v) => { st.amount = Math.max(0, v); });
+    $('#p-old')?.addEventListener('click', () => { const v = st.amount; delete st.amount; save(); window.FXSend.set({ krw: v }); });
     num('#p-spl', (v) => { st.splits = Math.max(1, Math.min(24, Math.round(v))); });
-    num('#p-mon', (v) => { st.months = Math.max(1, Math.min(24, Math.round(v))); });
     $('#p-pur').addEventListener('change', (e) => { st.purpose = e.target.value; save(); render(D); });
     box.querySelectorAll('[data-c]').forEach((el) => el.addEventListener('change', () => {
       const [id, k] = el.dataset.c.split(':');
@@ -172,6 +156,6 @@
   }
 
   window.addEventListener('fx:data', (e) => render(e.detail));
-  window.addEventListener('fx:limit', () => { if (window.__FX) render(window.__FX); });
+  ['fx:limit', 'fx:send'].forEach((ev) => window.addEventListener(ev, () => { if (window.__FX) render(window.__FX); }));
   if (window.__FX) render(window.__FX);
 })();

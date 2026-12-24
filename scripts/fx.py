@@ -123,11 +123,11 @@ def fetch_extra(start: str) -> dict:
 
 
 def load_cb() -> dict | None:
-    """중앙은행 일정·가이던스(주간 예약 작업이 출처와 함께 쓰는 web/notes/cb.json). 없거나 깨졌으면 None."""
-    try:
-        return json.loads((ROOT / "web" / "notes" / "cb.json").read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        return None
+    """사람이 출처와 함께 적은 가이던스·회의 일정(web/notes/cb.json) + 자동 확인한 금리(web/data/cb-auto.json)."""
+    import cb_rates
+    auto = cb_rates.load(cb_rates.OUT)
+    cb = cb_rates.merge(cb_rates.load(cb_rates.NOTES), auto)
+    return {**cb, "checked_at": (auto or {}).get("updated_at")} if cb else None
 
 
 def pct_rank(xs: list[float], v: float) -> float:
@@ -268,8 +268,10 @@ def _forecast(rates: dict, extra: dict | None, prev: dict | None) -> dict | None
         cb = ex.get("cb") or {}
         out["inputs"]["cb"] = str(cb.get("generated_at", ""))[:10] or None
         if cb.get("banks"):   # 화면용: 다음 회의 일정·현재 금리·가이던스
-            out["cb"] = {"generated_at": cb.get("generated_at"), "sources": cb.get("sources", [])[:10],
-                         "banks": {b: {k2: v.get(k2) for k2 in ("name", "rate", "rate_label", "last", "bias", "guidance", "meetings", "dots") if v.get(k2) is not None}
+            keep = ("name", "rate", "rate_label", "last", "bias", "guidance", "guidance_at", "guidance_old", "meetings", "dots",
+                    "pending", "status", "src", "url", "outlets", "confirmed_to")
+            out["cb"] = {"generated_at": cb.get("generated_at"), "checked_at": cb.get("checked_at"), "sources": cb.get("sources", [])[:12],
+                         "banks": {b: {k2: v.get(k2) for k2 in keep if v.get(k2) is not None}
                                    for b, v in cb["banks"].items()}}
         return out
     except Exception as e:  # noqa: BLE001

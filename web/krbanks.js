@@ -185,7 +185,7 @@
     if (view === 'rm') {
       curve(R);
       const a = $('#kb-amt'), p = $('#kb-pref');
-      a.addEventListener('change', () => { const v = parse(a.value); if (v > 0) { amt = v; render(); $('#kb-amt')?.focus(); } });
+      a.addEventListener('change', () => { const v = parse(a.value); if (v > 0) { amt = v; if (!window.FXSend?.set({ krw: v })) render(); $('#kb-amt')?.focus(); } });
       a.addEventListener('input', () => { const v = parse(a.value); $('#kb-amt-ko').textContent = v > 0 ? `${fmtKo(v)} · 약 US$${Math.round(v / R.usdkrw).toLocaleString('en-US')}` : ''; });
       p.addEventListener('input', () => { $('#kb-pref-v').textContent = `${p.value}%`; });
       p.addEventListener('change', () => { pref = +p.value; render(); $('#kb-pref')?.focus(); });
@@ -205,8 +205,7 @@
     if (!mounted) {
       mounted = true;
       box.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.kb; render(); }));
-      const dir = $('#c-dir'), ca = $('#c-amt');
-      if (dir && ca && dir.value === 'kr2nz') { const v = parse(ca.value); if (v >= 100000) amt = v; }
+      if (window.FXSend) { amt = window.FXSend.get().krw; window.addEventListener('fx:send', () => { const v = window.FXSend.get().krw; if (v !== amt || document.activeElement?.id === 'kb-amt') { amt = v; render(); } }); }
       fetch('data/kr-banks.json', { cache: 'no-cache' }).then((r) => r.json()).then((j) => { K = j; if (pref == null) pref = j.remit.pref_default; render(); })
         .catch(() => { box.querySelector('.kb-body').innerHTML = '<p class="hint">은행 비교 자료를 불러오지 못했어요.</p>'; });
       return;

@@ -114,8 +114,18 @@ def test_policy_and_fed_factors_from_cb():
     # 한국 회의만 기간 안에 있고 인상 쪽이면 원화 쪽
     cb2 = {**cb, "banks": {**cb["banks"], "nz": {"rate": 2.75, "bias": "hold", "meetings": []}, "kr": {"rate": 3.25, "bias": "hike", "meetings": [{"date": d1}]}}}
     assert fc.f_policy(cb2, asof, 63)["score"] < 0
-    # 오래된 데이터·없는 데이터는 빼고 계산
-    assert fc.f_policy({**cb, "generated_at": "2020-01-01"}, asof, 63) is None and fc.f_policy(None, asof, 63) is None
+    # 오래된 가이던스·없는 데이터는 빼고 계산
+    old = fc.f_policy({**cb, "generated_at": "2020-01-01"}, asof, 63)
+    assert old["score"] is None and "일 전 것" in old["why"] and fc.f_policy(None, asof, 63) is None
+    # 결과를 모르는 회의가 있거나, 가이던스가 직전 결정보다 앞서면 빼고 까닭을 남긴다(한쪽만 알고 차이를 셈하지 않음)
+    y, w = (a - timedelta(days=3)).isoformat(), (a - timedelta(days=30)).isoformat()
+    nz = {"rate": 2.75, "bias": "hike", "last": {"date": w}, "guidance_at": w, "meetings": [{"date": y}, {"date": d1}]}
+    gone = fc.f_policy({**cb, "banks": {**cb["banks"], "nz": nz}}, asof, 63)
+    assert gone["score"] is None and "반영하지 못함" in gone["why"]
+    late = fc.f_policy({**cb, "banks": {**cb["banks"], "nz": {**nz, "last": {"date": y}, "meetings": [{"date": d1}]}}}, asof, 63)
+    assert late["score"] is None and "새" not in late["why"] and "가이던스를 아직 적지 못함" in late["why"]
+    fs = fc.factors(k, {"cb": {**cb, "banks": {**cb["banks"], "nz": nz}}}, "mid")
+    assert "policy" in fc.combine(fs, "mid")["missing"]
     # 연준: 달러와 같은 방향으로 움직이는 통화쌍이면 인상 예상 = 상승 쪽
     same = [(d, v * 0.1) for d, v in k]
     f = fc.f_fed(cb, k, same, asof, 63)
@@ -159,6 +169,11 @@ def test_downside_probabilities_and_calibration():
     assert kr[0]["touch"] == base[0]["touch"]
     assert kr[1]["touch"][1] >= base[1]["touch"][1] and kr[1]["center"] < base[1]["center"] and kr[1]["dd"] == base[1]["dd"] - 0.25
     assert len(nz["targets"]) == 4 and nz["targets"][0] > nz["targets"][-1]
+    assert out["cb_used"] is True
+    # 한 나라의 회의 결과를 모르면 금리 차 변화를 0 으로 두고 cb_used 를 내린다
+    wait = {**cb, "banks": {**cb["banks"], "nz": {**cb["banks"]["nz"], "bias": "hike", "pending": {"date": k[-1][0]}}}}
+    out2 = ds.build({"NZD": k, "USD": usd}, {"NZD": {"beta": 4.0, "t": 3.0}, "USD": None}, wait, k[-1][0])
+    assert out2["cb_used"] is False and all(r["dd"] == 0 for r in out2["pairs"]["NZD"]["scenarios"][0]["rows"])
 
 
 def test_updown_symmetric_without_drift():

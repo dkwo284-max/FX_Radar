@@ -30,7 +30,7 @@ WEIGHTS = {
 GROUPS = {"momentum": "추세·위치", "position": "추세·위치", "rates": "금리 차와 중앙은행", "usd": "달러·위험 선호",
           "risk": "달러·위험 선호", "dairy": "원자재·교역", "korea": "원자재·교역",
           "policy": "금리 차와 중앙은행", "fed": "달러·위험 선호"}
-CB_MAX_AGE = 28      # 중앙은행 데이터(web/notes/cb.json)가 이보다 오래되면 쓰지 않음(일)
+GUIDE_MAX = 75       # 가이던스·예상치는 다음 결정까지만 유효. 회의 일정이 빠져 있어도 이보다 오래되면 쓰지 않음(일)
 BIAS_P = 0.4         # 예상치(exp)가 없는 회의에서 '인상·인하 쪽' 가이던스가 실제 0.25%p 움직임으로 이어질 확률로 둔 값
 BIAS = {"hike": 1, "hold": 0, "cut": -1}
 
@@ -140,21 +140,42 @@ def expected_move(bank: dict, start: date, end: date) -> tuple[float, list[str]]
     return tot, notes
 
 
-def cb_fresh(cb: dict | None, asof: str) -> bool:
+def guide_gap(cb: dict | None, bank: str, asof: str) -> str | None:
+    """이 은행의 가이던스·예상치를 지금 쓰면 안 되는 까닭(써도 되면 None).
+
+    가이던스는 '그 결정에서 다음 결정까지'만 맞는 말이다. 그래서 날수가 아니라 결정을 기준으로 본다."""
+    b = ((cb or {}).get("banks") or {}).get(bank)
+    if not b or b.get("rate") is None:
+        return "기준금리 자료가 없음"
+    name = {"nz": "뉴질랜드", "kr": "한국", "us": "미국"}.get(bank, bank)
+    last = (b.get("last") or {}).get("date") or ""
+    passed = [m.get("date", "") for m in b.get("meetings") or [] if last and last < m.get("date", "") < asof]
+    wait = (b.get("pending") or {}).get("date") or (min(passed) if passed else None)
+    if wait:
+        return f"{name} {int(wait[5:7])}/{int(wait[8:10])} 금리 회의 결과를 아직 반영하지 못함"
     try:
-        g = date.fromisoformat(str(cb["generated_at"])[:10])
-    except (TypeError, KeyError, ValueError):
-        return False
-    return (date.fromisoformat(asof) - g).days <= CB_MAX_AGE
+        g = date.fromisoformat(str(b.get("guidance_at") or cb.get("generated_at"))[:10])
+    except ValueError:
+        return f"{name} 가이던스 날짜를 알 수 없음"
+    if last and g.isoformat() < last:
+        return f"{name} {int(last[5:7])}/{int(last[8:10])} 결정 뒤에 나온 가이던스를 아직 적지 못함"
+    age = (date.fromisoformat(asof) - g).days
+    return f"{name} 가이던스가 {age}일 전 것" if age > GUIDE_MAX else None
+
+
+def _skip(gaps: list[str | None]) -> dict | None:
+    why = " · ".join(g for g in gaps if g)
+    return {"score": None, "why": f"{why} → 계산에서 뺐습니다"} if why else None
 
 
 def f_policy(cb: dict | None, asof: str, days: int) -> dict | None:
     """앞으로 기간 안에 잡힌 RBNZ·한국은행 회의의 예상 결정 → 뉴질랜드−한국 정책금리 차가 어떻게 바뀔지."""
-    if not cb_fresh(cb, asof):
+    if not cb:
         return None
-    nz, kr = (cb.get("banks") or {}).get("nz"), (cb.get("banks") or {}).get("kr")
-    if not nz or not kr or nz.get("rate") is None or kr.get("rate") is None:
-        return None
+    skip = _skip([guide_gap(cb, "nz", asof), guide_gap(cb, "kr", asof)])   # 한쪽만 알고 차이를 셈하면 틀리므로 둘 다 있어야 함
+    if skip:
+        return skip
+    nz, kr = cb["banks"]["nz"], cb["banks"]["kr"]
     start, end = date.fromisoformat(asof), _cal_end(asof, days)
     dn, wn = expected_move(nz, start, end)
     dk, wk = expected_move(kr, start, end)
@@ -165,16 +186,17 @@ def f_policy(cb: dict | None, asof: str, days: int) -> dict | None:
            f"{end.month}/{end.day}까지 예상: 뉴질랜드 {dn:+.2f}%p" + (f" ({', '.join(wn)})" if wn else " (회의 없음·동결 쪽)")
            + f", 한국 {dk:+.2f}%p" + (f" ({', '.join(wk)})" if wk else " (회의 없음·동결 쪽)")
            + f" → 차이 {d:+.2f}%p" + (" → 뉴질랜드달러에 유리" if s >= 0.25 else " → 원화에 유리" if s <= -0.25 else " → 거의 비슷"))
-    return {"score": s, "value": round(d, 3), "asof": str(cb["generated_at"])[:10], "why": why}
+    return {"score": s, "value": round(d, 3), "asof": min(str(b.get("guidance_at") or cb.get("generated_at"))[:10] for b in (nz, kr)), "why": why}
 
 
 def f_fed(cb: dict | None, k: Series, usd: Series | None, asof: str, days: int, long: bool = False) -> dict | None:
     """연준의 예상 금리 변화 → 달러 방향 → 최근 1년 NZD/KRW 와 달러의 실제 관계로 부호를 정함."""
-    if not cb_fresh(cb, asof):
+    if not cb or not usd:
         return None
-    us = (cb.get("banks") or {}).get("us")
-    if not us or us.get("rate") is None or not usd:
-        return None
+    skip = _skip([guide_gap(cb, "us", asof)])
+    if skip:
+        return skip
+    us = cb["banks"]["us"]
     start, end = date.fromisoformat(asof), _cal_end(asof, days)
     du, notes = expected_move(us, start, end)
     dots = (us.get("dots") or {}).get("median") or {}
@@ -229,13 +251,13 @@ def label(x: float) -> str:
 
 
 def combine(fs: dict, hz: str) -> dict:
-    live = {n: f for n, f in fs.items() if f}
+    live = {n: f for n, f in fs.items() if f and f.get("score") is not None}
     wsum = sum(WEIGHTS[n][hz] * 2 for n in live)
     x = sum(WEIGHTS[n][hz] * f["score"] for n, f in live.items()) / wsum if wsum else 0.0
     up = sum(1 for f in live.values() if f["score"] >= 0.5)
     dn = sum(1 for f in live.values() if f["score"] <= -0.5)
     return {"score": round(x, 3), "label": label(x), "up": up, "down": dn, "neutral": len(live) - up - dn,
-            "missing": [n for n, f in fs.items() if not f]}
+            "missing": [n for n in fs if n not in live]}
 
 
 def band(k: Series, days: int) -> dict:

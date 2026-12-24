@@ -10,10 +10,10 @@
 <meta name="theme-color" content="#0f1c24">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
-/* Layout: 큰 환율 숫자와 두 방향 신호 → 기간별 차트 → 송금 계산기 → 업체 견적 → 다른 통화·알림 기록 */
+/* Layout: 방향·금액 막대(모든 탭 공통) → 오늘: 결론·목표 환율·다음 금리 회의 → 전망 · 송금 · 은행 · 기록 */
 :root{
-  --bg:#f2f5f6; --surface:#ffffff; --ink:#14212a; --muted:#5a6b77; --line:#d6dfe4; --soft:#e7edf0;
-  --accent:#0d6e8a; --kr:#c2402e; --nz:#1d6fd1; --good:#25804f; --good-bg:#daf1e3; --bad:#b4442f; --bad-bg:#f8e0da; --mid-bg:#eceff1; --c-nzd:#1d6fd1; --c-krw:#d9622b; --c-usd:#9a6a00; --rt-c1:#44535d; --rt-c2:#7d8d98;
+  --bg:#f2f5f6; --surface:#ffffff; --ink:#14212a; --muted:#4d5d69; --line:#d6dfe4; --soft:#e7edf0;
+  --accent:#0d6e8a; --kr:#c2402e; --nz:#1d6fd1; --good:#1c6b40; --good-bg:#daf1e3; --bad:#a13823; --bad-bg:#f8e0da; --mid-bg:#eceff1; --c-nzd:#1d6fd1; --c-krw:#d9622b; --c-usd:#9a6a00; --rt-c1:#44535d; --rt-c2:#7d8d98;
   --font:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -40,24 +40,16 @@ h1{margin:0;font-size:20px} h2{margin:0;font-size:16px} p{margin:0}
 .sig{border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;background:var(--mid-bg)}
 .sig b{font-size:18px}
 [data-tab]{display:none} body[data-view="today"] [data-tab="today"],body[data-view="outlook"] [data-tab="outlook"],body[data-view="send"] [data-tab="send"],body[data-view="log"] [data-tab="log"],body[data-view="bank"] [data-tab="bank"]{display:flex}
-[data-tab][hidden]{display:none!important}
+[hidden]{display:none!important}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
 .tabs button{border:0;border-radius:0;background:transparent;padding:10px 4px 9px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px;align-items:center}
 .tabs button span{font-size:17px;line-height:1}
 .tabs button[aria-current="page"]{color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--accent)}
 body{padding-bottom:72px}
-.tda{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-.tda div{border-radius:12px;padding:12px;background:var(--mid-bg);display:flex;flex-direction:column;gap:4px}
-.tda b{font-size:15.5px;line-height:1.4}
-.tdh{display:grid;gap:6px}
-.tdh button{display:grid;grid-template-columns:72px 1fr auto;gap:8px;align-items:center;text-align:left;border-radius:10px;padding:8px 12px}
-.tdh .u{color:var(--good)} .tdh .d{color:var(--bad)}
-.ev{display:grid;grid-template-columns:58px 1fr;gap:8px;font-size:13.5px;padding:4px 0}
-.ev b{font-family:var(--mono);font-weight:500;color:var(--accent)}
 .chg2{font-size:13px;display:grid;gap:4px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .more{align-self:flex-start}
 .fch{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
-.fch b{font-size:22px} .fch b.u{color:var(--good)} .fch b.d{color:var(--bad)}
+.fch b{font-size:21px} .fch b.u{color:var(--good)} .fch b.d{color:var(--bad)}
 .fcf{display:grid;gap:10px}
 .fcg{font-size:12px;color:var(--muted);font-weight:600;margin-top:4px}
 .fcr{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:4px 12px;align-items:center}
@@ -71,17 +63,10 @@ body{padding-bottom:72px}
 @media (max-width:480px){.fcr{grid-template-columns:minmax(0,1fr) 84px}}
 .sig.g{background:var(--good-bg)} .sig.g b{color:var(--good)}
 .sig.r{background:var(--bad-bg)} .sig.r b{color:var(--bad)}
-/* 내가 주로 보내는 방향만 크게, 반대쪽은 한 줄로 */
-.dirpick{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
-.dirpick button{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
-.dirpick button[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
-.sigs.has-main{grid-template-columns:1fr}
-.sig.main b{font-size:26px} .sig.main{padding:16px}
-.sig.mini{flex-direction:row;align-items:center;gap:8px;padding:8px 12px;opacity:.85}
-.sig.mini b{font-size:14px;white-space:nowrap} .sig.mini .hint:last-child{display:none}
 /* 큰 환율 옆 30일 미니 그래프 */
 .spark30{min-width:110px;width:42vw;max-width:220px;align-self:center}
 .hero .chg{grid-column:1/-1}
+@media (max-width:480px){.hero .chg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.hero .chg>span{display:grid;line-height:1.35}}
 .spark30 svg{width:100%;height:46px;display:block}
 .spark30 small{display:block;font-size:11px;color:var(--muted);text-align:right}
 /* 아래 탭: 같은 선 아이콘 */
@@ -125,7 +110,51 @@ a{color:var(--accent)}
 .cbm{margin:4px 0 0;padding-left:18px;font-size:.88rem} .cbm li.inh{font-weight:600}
 /* 휴대폰 UI: 글자 최소 12px · 누르는 곳 36px */
 .gl span, .spark30 small, small, .hint { font-size: max(12px, .75rem); }
-.dirpick button, .seg button, button.more { min-height: 36px; }
+.seg button, button.more { min-height: 36px; }
+/* 보내는 방향·금액: 한 번만 넣으면 모든 탭이 같이 씀 */
+.sendbar{display:grid;grid-template-columns:auto minmax(180px,1fr) auto;gap:8px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+body[data-view="log"] .sendbar{display:none}
+.sb-dir{display:flex;gap:4px;background:var(--mid-bg);border-radius:999px;padding:3px}
+.sb-dir button{border:0;background:transparent;min-height:38px;padding:4px 12px;font-size:13.5px;white-space:nowrap}
+.sb-dir button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:600}
+.sb-amt{flex-direction:row;align-items:center;gap:8px;white-space:nowrap;font-size:13px}
+.sb-in{display:flex;align-items:center;gap:6px;flex:1;min-width:0}.sb-in i{font-style:normal;color:var(--ink);font-size:14px}
+.sb-in input{font-family:var(--mono);font-size:17px;text-align:right;min-height:40px;padding:4px 10px}
+.sb-out{font-size:13.5px}.sb-out b{font-family:var(--mono);font-weight:500;font-size:15.5px}
+.sb-ch{grid-column:1/-1;display:none;gap:6px;flex-wrap:wrap}.sb-ch button{min-height:36px;font-size:13px;padding:2px 12px}
+.sb-ch button[aria-pressed="true"],.tg-ch button[aria-pressed="true"]{border-color:var(--ink);font-weight:700}
+body[data-view="send"] .sb-ch,body[data-view="bank"] .sb-ch{display:flex}
+@media (max-width:700px){.sendbar{grid-template-columns:minmax(0,1fr);gap:7px}.sb-dir button{flex:1;padding:4px 6px}.sb-l{flex:none}.sb-out{text-align:right}}
+/* 첫 화면: 결론 → 목표 환율 → 다음 금리 회의 */
+.hm-c{border-radius:12px;padding:14px;background:var(--mid-bg);display:grid;gap:4px}
+.hm-c.g{background:var(--good-bg)}.hm-c.r{background:var(--bad-bg)}
+.hm-c h2{font-size:23px;line-height:1.25;letter-spacing:-.01em;text-wrap:balance}.hm-c p{font-size:14.5px}
+.hm-k{font-size:13px}.hm-c.g .hm-k b{color:var(--good)}.hm-c.r .hm-k b{color:var(--bad)}
+.hm-why{list-style:none;padding:0;margin:0;display:grid}
+.hm-why li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line)}.hm-why li:first-child{border-top:0;padding-top:0}
+.hm-why .l{font-size:13px;color:var(--muted);padding-top:1px}.hm-why .v{font-size:14.5px}.hm-why .v small{display:block;font-size:12.5px;color:var(--muted)}
+.hm-why b.u{color:var(--good)}.hm-why b.d{color:var(--bad)}
+.hm-go{display:flex;gap:8px;flex-wrap:wrap}.hm-go button{min-height:42px;padding:6px 16px;font-size:14px}.hm-go .pri{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.tg-in{display:flex;gap:8px;align-items:flex-end;max-width:420px}.tg-in label{flex:1;font-size:13.5px;color:var(--ink)}.tg-in>button{min-height:40px}
+.tg-ch{display:flex;gap:6px;flex-wrap:wrap}.tg-ch button{min-height:38px;padding:2px 12px;font-size:13.5px}.tg-ch small{color:var(--muted);font-size:12px}
+.tg-d{font-size:14px}.tg-b{display:grid;gap:6px;margin-top:8px}
+.tg-b div{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:13px}.tg-b i{display:block;height:10px;border-radius:5px;background:var(--mid-bg);overflow:hidden}
+.tg-b em{display:block;height:100%;background:var(--accent);border-radius:5px}.tg-b b{font-family:var(--mono);font-weight:500;text-align:right;white-space:nowrap}
+.tg-hit{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--good-bg)}.tg-hit b{color:var(--good);font-size:16px}.tg-hit span{font-size:13.5px}
+.mt{list-style:none;margin:0;padding:0;display:grid}
+.mt li{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.mt li:first-child{border-top:0}
+.mt .d,.mt .n{display:flex;flex-direction:column;line-height:1.35}.mt .d b{font-family:var(--mono);font-weight:500;font-size:16px;color:var(--accent)}.mt small{font-size:12.5px;color:var(--muted)}.mt .n b{font-size:14.5px}
+.tag{font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--mid-bg);white-space:nowrap}.tag.u{background:var(--good-bg);color:var(--good)}.tag.d{background:var(--bad-bg);color:var(--bad)}
+.mt-w{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--bad-bg);margin-bottom:8px;font-size:13.5px}
+/* 전망 머리글: 두 근거를 나란히, 답은 하나 */
+.ev2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.ev2>div{border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:grid;gap:2px;align-content:start}
+.ev2 b{font-size:16px}.ev2 b.u{color:var(--good)}.ev2 b.d{color:var(--bad)}
+.fc-me{border-radius:10px;padding:10px 12px;background:var(--mid-bg);font-size:14px}.fc-me.g{background:var(--good-bg)}.fc-me.r{background:var(--bad-bg)}.fc-me b{display:block}
+/* 어떻게 나눠 보낼까: 이번 돈 · 매달 · 큰돈 */
+#how-seg button{flex:1;min-height:42px}#how-panel>div{min-width:0}
+#how-panel .pn{display:flex;flex-direction:column;gap:12px}#how-panel h3{margin:0;font-size:15px}
+.sp-sum{font-size:14px;line-height:1.6;margin-top:8px}
 .dst{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}.dst th:first-child,.dst td:first-child{width:24%}.dst td:first-child{white-space:nowrap}.dst th,.dst td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dst .r{text-align:right}.dst th{font-size:12.5px;color:var(--muted);font-weight:600}.tw{overflow-x:auto}
 #siglog td,#siglog th{vertical-align:middle;white-space:nowrap}
 .hitcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:6px 0 12px}
@@ -136,8 +165,8 @@ a{color:var(--accent)}
 .hc-bar .half{left:50%;width:0;border-left:2px dashed var(--muted);top:-3px;bottom:-3px}.hc-bar .bt{width:0;border-left:2px solid var(--ink);top:-3px;bottom:-3px;opacity:.6}
 .hc-ax{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:2px 0 4px}.hc-vd{font-size:13px;margin-top:4px}
 /* 경로 비교 표: 휴대폰에서는 경로마다 카드 한 장(잘림 없이) · 플래너의 다른 표는 글자를 줄여 한 화면에 */
-@media (max-width:600px){#planner .tbl table:not(.rt){font-size:12.5px}#planner .tbl th,#planner .tbl td{padding-left:4px;padding-right:4px}}
-@media (max-width:600px){.rt thead{display:none}.rt,.rt tbody{display:block}.rt tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+@media (max-width:600px){#how-panel .tbl th,#how-panel .tbl td,#lg-panel .tbl th,#lg-panel .tbl td,#others th,#others td{padding-left:4px;padding-right:4px}#others table,#siglog table{font-size:13px}.hide-s{display:none}}
+@media (max-width:600px){.rt thead{display:none}.rt,.rt tbody{display:block}.rt input{width:100%!important}.rt tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rt td{border:0!important;padding:0!important;text-align:left!important;white-space:normal}.rt td.rt-name{grid-column:1/-1;margin-bottom:4px}.rt td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:12px;font-weight:400;display:block}}
 .dst tr.ds-now td{background:var(--soft);border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
 .ln{margin:2px 0 10px}.ln-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ln-h{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -195,7 +224,7 @@ html,body{max-width:100%;overflow-x:clip}
 .dct i.n{background:var(--c-nzd)} .dct i.k{background:var(--c-krw)}
 .dct em{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
 .dcr .sub{grid-column:2;font-size:12px;color:var(--muted)}
-.vt summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:32px;display:flex;align-items:center}
+.vt summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:36px;display:flex;align-items:center;list-style:none}.vt summary::-webkit-details-marker{display:none}.vt>summary::before{content:'▸';margin-right:6px}.vt[open]>summary::before{content:'▾'}
 .qv{display:grid;gap:12px}
 .qr{display:grid;grid-template-columns:minmax(88px,28%) minmax(0,1fr) auto;gap:2px 10px;align-items:center}
 .qr .nm{display:flex;flex-direction:column;line-height:1.3;font-size:13.5px;min-width:0}
@@ -410,30 +439,22 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <h1>💱 FX Radar</h1><span class="hint" id="asof">불러오는 중…</span>
   </header>
 
-  <section class="panel" data-tab="today" aria-label="지금 환율">
+  <section class="sendbar" id="sendbar" aria-label="보내는 방향과 금액"></section>
+
+  <section class="panel" data-tab="today" id="home" aria-label="지금 보낼까">
+    <div class="hm-c" id="hm-concl"><span class="hm-k">불러오는 중…</span></div>
     <div class="hero">
       <div><p class="hint" id="ratelbl">NZD 1 = 원 (ECB 기준환율)</p><div class="rate" id="rate">—</div><p class="hint" id="rateref" hidden></p></div>
       <div class="spark30" id="spark30" aria-hidden="true"></div>
       <div class="chg" id="chg"></div>
     </div>
-    <div>
-      <div class="gauge" aria-hidden="true"><i id="gi" style="left:50%"></i></div>
-      <div class="gl"><span id="lo52">1년 최저</span><span>1년 중 위치</span><span id="hi52">1년 최고</span></div>
-    </div>
-    <div class="dirpick" id="dirpick" role="group" aria-label="내가 주로 보내는 방향"></div>
-    <div class="sigs">
-      <div class="sig" id="s-kr"><span class="hint">🇳🇿→🇰🇷 한국으로 보낼 때 (NZD를 원화로)</span><b>—</b><span class="hint"></span></div>
-      <div class="sig" id="s-nz"><span class="hint">🇰🇷→🇳🇿 뉴질랜드로 보낼 때 (원화를 NZD로)</span><b>—</b><span class="hint"></span></div>
-    </div>
-    <p class="hint" id="sigtext"></p>
+    <ul class="hm-why" id="hm-why"></ul>
+    <div class="hm-go"><button type="button" class="pri" data-view="send">어디로, 어떻게 보낼까</button><button type="button" data-go="mid">근거 자세히</button></div>
+    <p class="hint" id="hm-opp"></p>
   </section>
-
-  <section class="panel" data-tab="today" id="td-panel" hidden>
-    <h2>지금 보낼까, 기다릴까</h2>
-    <div id="td-advice" class="tda"></div>
-    <div id="td-hz" class="tdh"></div>
-    <div><div class="fcg">다가오는 일정</div><div id="td-events"></div></div>
-    <p class="hint">위치(과거 1년)와 방향 신호(규칙)를 합친 참고 문장이에요. 자세한 근거는 '전망' 탭에 있어요.</p>
+  <section class="panel" data-tab="today" id="tg-panel" aria-label="내 목표 환율"></section>
+  <section class="panel" data-tab="today" id="mt-panel" aria-label="다음 금리 회의" hidden>
+    <h2>다음 금리 회의</h2><div id="mt-list"></div><p class="hint" id="mt-nt"></p>
   </section>
 
   <section class="panel" data-tab="outlook" id="fc-panel" hidden>
@@ -446,8 +467,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <div id="fc-cb"></div>
     <div id="fc-chg"></div>
     <div id="fc-meta" class="hint"></div>
-    <div id="fc-note"></div>
-    <p class="hint">요인들이 지금 어느 쪽을 가리키는지 규칙으로 합산한 참고 신호입니다. 환율은 예측이 잘 맞지 않는 대상이라, 목표 환율은 내지 않고 방향과 근거만 보여 줍니다. 송금 결정의 유일한 근거로 쓰지 마세요.</p>
+    <p class="hint">환율은 예측이 잘 맞지 않아요. 방향과 근거만 보여 주는 참고 자료이니, 송금을 정하는 유일한 근거로 쓰지 마세요.</p>
   </section>
   <section class="panel" data-tab="outlook" id="ds-panel" hidden>
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
@@ -473,38 +493,35 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <p class="hint" id="dc-text"></p>
   </section>
 
-  <section class="panel" data-tab="send">
-    <h2>송금 계산기</h2>
+  <section class="panel" data-tab="send" id="c-panel">
+    <h2>받는 금액 계산 <span class="hint">내가 쓰는 곳의 조건으로</span></h2>
     <div class="calc">
-      <label for="c-dir">방향<select id="c-dir"><option value="nz2kr">NZD → KRW</option><option value="kr2nz">KRW → NZD</option></select></label>
-      <label for="c-amt">보낼 금액<input id="c-amt" type="text" value="1,000" inputmode="decimal" autocomplete="off" data-num><small class="hint" id="c-amt-ko"></small></label>
-      <label for="c-fee">고정 수수료 (보내는 통화)<input id="c-fee" type="text" value="0" inputmode="decimal" autocomplete="off" data-num></label>
-      <label for="c-mar">환율 마진 % (스프레드)<input id="c-mar" type="number" min="0" max="10" step="0.1" value="0" inputmode="decimal"></label>
+      <label for="c-fee"><span>고정 수수료 <span id="c-fee-u">(원)</span></span><input id="c-fee" type="text" value="0" inputmode="decimal" autocomplete="off" data-num></label>
+      <label for="c-mar"><span>환율 마진 %</span><input id="c-mar" type="number" min="0" max="10" step="0.1" value="0" inputmode="decimal"></label>
     </div>
-    <div><span class="hint">받는 금액 (추정)</span><div class="out" id="c-out">—</div><p class="hint" id="c-note"></p><div id="c-prov" class="hint"></div></div>
-    <p class="hint">기준환율에 내가 쓰는 업체의 수수료와 마진을 넣어 계산합니다. 업체별 실제 견적은 아래 표를 보세요.</p>
+    <div><span class="hint" id="c-lbl">받는 금액 (추정)</span><div class="out" id="c-out">—</div><p class="hint" id="c-note"></p></div>
+    <p class="sp-sum" id="c-lim" hidden></p>
   </section>
 
   <section class="panel" data-tab="send" id="q-panel">
-    <h2>업체별 견적 <span class="hint" id="q-sub"></span></h2>
+    <h2 id="q-h">업체별 견적</h2><p class="hint" id="q-sub"></p>
     <div class="tbl" id="quotes"></div>
+    <div id="q-nz" hidden><p id="sd-best" class="sp-sum">은행별 비용을 불러오는 중…</p>
+      <button type="button" data-view="bank" data-bsub="send" class="nb-go"><span aria-hidden="true">🏦</span><span><b>은행·경로별 비용 보기</b><small>한국 은행별 송금 비용, NZD 직송과 USD·IBKR 경로 비교 (은행 탭)</small></span><span aria-hidden="true">›</span></button></div>
   </section>
 
-  <section class="panel nb-link" data-tab="send">
-    <button type="button" data-view="bank" data-bsub="send" class="nb-go"><span>🏦</span><span><b>은행 비교는 '은행' 탭에서</b><small>'송금' 묶음으로 열려요: 한국 은행별 환전·송금 비용, USD·IBKR 경로 시나리오 · 위 묶음 버튼으로 NZ 예금·IBKR 이자·지점·ATM도</small></span><span aria-hidden="true">›</span></button>
-  </section>
-
-
-  <section class="panel" data-tab="send" id="sp-panel" hidden>
-    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
-      <h2>한 번에 보낼까, 나눠 보낼까</h2>
-      <div class="seg" id="sp-n" role="group" aria-label="나누는 횟수"></div>
+  <section class="panel" data-tab="send" id="how-panel" aria-label="어떻게 나눠 보낼까">
+    <h2>어떻게 나눠 보낼까</h2>
+    <div class="seg" id="how-seg" role="group" aria-label="보내는 방식">
+      <button type="button" data-how="once">이번 돈</button><button type="button" data-how="month">매달</button><button type="button" data-how="big">큰돈·서류</button>
     </div>
-    <div id="split"></div>
-    <p class="hint">'전망' 탭에서 고른 기간 동안 같은 간격으로 나눠 보낼 때 평균 환율이 놓일 범위예요(진한 띠 68%, 옅은 띠 90%). 과거 1년 변동성만으로 계산했고 방향은 넣지 않았어요. 나눌수록 평균은 그대로지만 범위가 좁아져요.</p>
+    <div class="pn" id="how-once">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3>한 번에, 아니면 몇 번에</h3><div class="seg" id="sp-n" role="group" aria-label="나누는 횟수"></div></div>
+      <div id="split"></div>
+    </div>
+    <div class="pn" id="rp-panel" hidden></div>
+    <div class="pn" id="planner" hidden><p class="hint">불러오는 중…</p></div>
   </section>
-
-  <section class="panel" data-tab="send" id="planner" aria-label="큰돈 송금 플래너"><h2>큰돈 송금 플래너</h2><p class="hint">불러오는 중…</p></section>
 
   <nav class="bk-sub" data-tab="bank" id="bk-sub" aria-label="은행 탭 묶음"></nav>
   <section class="panel" data-tab="bank" data-bg="sum all" id="nb-hero" aria-label="뉴질랜드 은행 요약"><p class="hint">불러오는 중…</p></section>
@@ -554,13 +571,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <h2>다른 통화와 알림 기록</h2>
     <div class="tbl" id="others"></div>
     <div id="alerts"></div>
-    <h2 style="margin-top:14px">내 목표 환율</h2>
-    <div class="calc">
-      <label for="t-up">NZD→KRW 보낼 때: 이 값 이상이면 알림 (원)<input id="t-up" type="number" min="100" max="3000" step="0.5" inputmode="decimal" placeholder="예: 780"></label>
-      <label for="t-dn">KRW→NZD 보낼 때: 이 값 이하이면 알림 (원)<input id="t-dn" type="number" min="100" max="3000" step="0.5" inputmode="decimal" placeholder="예: 720"></label>
-    </div>
-    <p class="hint" id="t-st"></p>
-    <p class="hint">여기서 정한 목표는 이 기기에 저장되고, 같은 기기에서 연 My Hub 의 '오늘 볼 것'과 경고에도 떠요. 모든 기기에 공통으로 쓰려면 저장소의 config.json 에 넣으면 됩니다. 1년 중 상위·하위 10% 구간에 처음 들어가는 날도 기록돼요.</p>
+    <p class="hint">내 목표 환율은 '오늘' 탭에 있어요. 1년 중 상위·하위 10% 구간에 처음 들어가는 날도 여기에 기록돼요.</p>
   </section>
 
   <footer class="hint" id="foot">ECB 기준환율은 유럽 시간 오후에 하루 한 번 고시되며 주말·휴일에는 바뀌지 않습니다. 실제 송금 환율과 다르므로 참고용으로 보세요.</footer>
@@ -581,18 +592,23 @@ window.NumFmt=(function(){
   document.addEventListener('input',(e)=>{const el=e.target;if(el&&el.matches&&el.matches('input[data-num]'))fmtEl(el)},true);
   return {parse,fmt,ko,attach,fmtEl};
 })();
+</script>
+<script src="decide.js"></script>
+<script src="send.js"></script>
+<script>
 (function(){
 'use strict';
 const $=(s)=>document.querySelector(s);
 const esc=(s)=>String(s??'').replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f2=(v)=>v==null?'—':v.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pc=(v)=>v==null?'—':`<span class="${v>=0?'up':'down'}">${v>=0?'+':''}${v.toFixed(2)}%</span>`;
-let D=null, range=365, fhz='mid', FN=null, view='today', spn=4, fcAll=false;
+let D=null, range=365, fhz='mid', view='today', spn=4, fcAll=false, how='once';
 const ICON=(d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const VIEWS=[['today','오늘',ICON('<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/>')],['outlook','전망',ICON('<path d="M4 19h16M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/>')],
   ['send','송금',ICON('<path d="M4 12h13M13 7l5 5-5 5"/><path d="M4 6v12"/>')],['bank','은행',ICON('<path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>')],['log','기록',ICON('<path d="M7 4h10a2 2 0 0 1 2 2v14l-4-2-3 2-3-2-4 2V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 13h4"/>')]];
 try{fhz=localStorage.getItem('fx.fhz')||'mid'}catch(e){}
 try{range=+localStorage.getItem('fx.range')||365}catch(e){}
+try{how=localStorage.getItem('fx.how')||'once'}catch(e){}
 const RANGES=[[91,'3개월'],[182,'6개월'],[365,'1년'],[730,'2년']];
 
 // 추세 차트: 지난 환율·30일 평균·목표선 + 오른쪽 '앞으로' 칸(기간 끝 범위 부채꼴 · 확률 사다리) + 지난 신호 띠 · 내 송금(◆) · 송금 예정일
@@ -611,7 +627,9 @@ function chart(){
   const ds=idx.map((i)=>s.d[i]), vs=idx.map((i)=>s.KRW[i]), li=vs.length-1;
   const ma=vs.map((_,j)=>{const a=idx[j],w=s.KRW.slice(Math.max(0,a-20),a+1);return w.reduce((x,y)=>x+y,0)/w.length});
   const at=(d)=>{let a=0,b=li,r=-1;while(a<=b){const m=(a+b)>>1;if(ds[m]<=d){r=m;a=m+1}else b=m-1}return r};
-  const T=D.targets||{}, extra=[T.nzd_krw_at_or_above,T.nzd_krw_at_or_below].filter((x)=>x!=null);
+  // 목표선: 공통 설정(config.json) → 내 목표(오늘 탭). 지금보다 25% 넘게 먼 값은 그래프를 눌러 버리므로 그리지 않는다
+  const T0=D.targets||{}, me=loadJ('fx.targets',{})||{}, near=(v)=>v>0&&Math.abs(v/vs[li]-1)<.25?+v:null;
+  const T={nzd_krw_at_or_above:near(T0.nzd_krw_at_or_above??me.up),nzd_krw_at_or_below:near(T0.nzd_krw_at_or_below??me.dn)}, extra=[T.nzd_krw_at_or_above,T.nzd_krw_at_or_below].filter((x)=>x!=null);
   const hz=D.forecast&&D.forecast.horizons&&D.forecast.horizons[fhz], fb=hz?hz.band:null;
   if(fb)extra.push(fb.lo90,fb.hi90);
   // 확률 사다리: 지금보다 ±2·4·6·8% 환율에 기간 안에 한 번이라도 닿을 확률 (1% 미만은 생략)
@@ -711,7 +729,7 @@ function chart(){
 }
 document.addEventListener('pointerdown',(e)=>{const b=$('#chart');if(b&&!b.contains(e.target)){const t=b.querySelector('.ch-tip'),h=b.querySelector('.ch-hl');if(t)t.hidden=true;if(h)h.style.display='none'}});
 if(window.ResizeObserver)new ResizeObserver(()=>{const w=Math.round($('#chart').clientWidth||0);if(D&&w&&w!==chartW)chart()}).observe($('#chart'));
-['fx:plan','fx:remits','fx:sync'].forEach((ev)=>addEventListener(ev,()=>{if(D&&view==='outlook')chart()}));
+['fx:plan','fx:remits','fx:sync','fx:targets'].forEach((ev)=>addEventListener(ev,()=>{if(D&&view==='outlook')chart()}));
 const FNAME={momentum:'추세',position:'범위 안 위치',rates:'금리 차(뉴질랜드−한국)',usd:'달러 강약',risk:'위험 선호(주식)',dairy:'유제품 가격',korea:'한국 증시·수출',policy:'정책금리 경로(RBNZ·한은 일정)',fed:'연준 금리 경로'};
 function forecast(){
   const F=D.forecast, box=$('#fc-panel');
@@ -720,11 +738,13 @@ function forecast(){
   if(!F.horizons[fhz])fhz='mid';
   const h=F.horizons[fhz];
   $('#fc-hz').innerHTML=Object.entries(F.horizons).map(([k,v])=>`<button type="button" data-fhz="${k}" aria-pressed="${k===fhz}">${esc(v.name)}</button>`).join('');
-  const cls=h.score>=.12?'u':h.score<=-.12?'d':'';
-  const arrow=cls==='u'?'▲':cls==='d'?'▼':'●';
-  const used=h.factors.filter((f)=>f.score!=null).length;
-  $('#fc-head').innerHTML=`<div class="fch"><b class="${cls}">${arrow} ${esc(h.label)}</b><span>NZD/KRW · 앞으로 ${esc(h.name)}</span><span class="hint">요인 ${used}개 중 상승 ${h.up} · 하락 ${h.down} · 중립 ${h.neutral}${h.missing.length?` · 데이터 없음 ${h.missing.length}`:''}</span></div>
-    <p class="hint">${cls==='u'?'오르면 한국으로 보낼 때 유리해지고, 뉴질랜드로 보낼 때는 불리해져요.':cls==='d'?'내리면 뉴질랜드로 보낼 때 유리해지고, 한국으로 보낼 때는 불리해져요.':'요인들이 엇갈려 뚜렷한 방향이 없어요.'}</p>`;
+  const used=h.factors.filter((f)=>f.score!=null).length, C=FXDecide.of(D,FXSend.get().dir,fhz), t=FXDecide.dirText(C.d), x=C.x;
+  const uc=(v)=>v>0?'u':v<0?'d':'', L=((D.downside||{}).pairs||{}).NZD, ln=L&&L.lean?L.lean[x.lab]:null;
+  $('#fc-head').innerHTML=`<div class="fch"><b class="${t.cls}">${t.icon} ${esc(t.t)}</b><span>NZD/KRW · 앞으로 ${esc(h.name)}</span></div>
+    <div class="ev2"><div><span class="hint">규칙 신호 · 요인 ${used}개</span><b class="${uc(C.d.rule)}">${C.d.rule>0?'▲':C.d.rule<0?'▼':'●'} ${esc(h.label)}</b><span class="hint">상승 ${h.up} · 하락 ${h.down} · 중립 ${h.neutral}${h.missing.length?` · 뺀 요인 ${h.missing.length}`:''}</span></div>
+      <div><span class="hint">과거 비슷한 때 · ${x.lab} 뒤</span><b class="${uc(C.d.past)}">${x.pUp==null?'자료 없음':x.pUp>=50?`▲ ${Math.round(x.pUp)}%가 오름`:`▼ ${Math.round(100-x.pUp)}%가 내림`}</b><span class="hint">${ln&&ln.a&&ln.a.ep?`서로 다른 시기 ${ln.a.ep}번 · 지난 약 20년`:'지난 약 20년'}</span></div></div>
+    ${C.d.kind==='mixed'?'<p class="hint">두 근거가 서로 반대라 오르내림을 정하지 않아요. 규칙 신호는 지금 요인들의 합이고, 과거 확률은 비슷한 날들의 실제 결과예요.</p>':''}
+    <p class="fc-me ${C.tone}"><b>${FXSend.get().dir==='nz'?'뉴질랜드로':'한국으로'} 보낸다면: ${esc(C.head)}</b>${esc(C.why)}</p>`;
   let g='';
   const top=new Set(h.factors.filter((f)=>f.score!=null).sort((a,b)=>Math.abs(b.score)*b.weight-Math.abs(a.score)*a.weight).slice(0,3).map((f)=>f.id));
   const shown=fcAll?h.factors:h.factors.filter((f)=>top.has(f.id));
@@ -739,11 +759,6 @@ function forecast(){
   parts.push(bt?`지난 2년 적중률(가격 요인만으로 계산): ${bt.rate}% (${bt.hit}/${bt.n}회, 50%가 동전 던지기). 한 방향으로 오래 움직인 기간이라 실제보다 높게 나올 수 있어요`:'지난 적중률: 이 기간은 과거 자료가 2년뿐이라 계산하지 않았어요');
   parts.push(lv.n?`실제 기록: ${lv.hit}/${lv.n}회 적중${lv.open?` · 결과 대기 ${lv.open}건`:''}`:`실제 기록: 쌓는 중${lv.open?` (결과 대기 ${lv.open}건)`:''}`);
   $('#fc-meta').innerHTML=parts.map((t)=>`<div>${t}</div>`).join('');
-  const n=FN, nb=$('#fc-note');
-  if(n&&n.summary){
-    const age=Math.floor((Date.now()-Date.parse(n.generated_at))/864e5), old=age>10;
-    nb.innerHTML=`<div class="fcn"><div class="eb">${old?`지난 해설 · ${age}일 전 (이번 주 해설은 아직 없어요)`:`이번 주 해설 · Claude · ${new Date(n.generated_at).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}`}</div><div>${esc(n.summary)}</div>${(n.points||[]).length?`<ul>${n.points.map((x)=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${(n.events||[]).length?`<div class="eb" style="margin-top:8px">다가오는 일정</div><ul>${n.events.map((e)=>`<li><span class="num">${esc(e.date)}</span> ${esc(e.text)}</li>`).join('')}</ul>`:''}${(n.sources||[]).length?`<div class="eb" style="margin-top:8px">출처: ${n.sources.slice(0,6).map((x)=>/^https:\/\//.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)).join(' · ')}</div>`:''}</div>`;
-  } else nb.innerHTML='';
 }
 // 중앙은행 일정: 현재 금리·직전 결정·가이던스·다음 회의(선택한 전망 기간 안의 회의는 강조)·점도표
 // 앞으로 오르내릴 확률: 지금보다 ±2·4·6·8% 에 기간 안에 한 번이라도 닿을 확률(굵게)과 기간 끝에 그 너머일 확률, 기간 끝에 높을/낮을 확률, 금리 시나리오별 비교
@@ -780,8 +795,9 @@ function leanBox(P){
   const pc=(v)=>`${Math.round(v)}%`, sg=(v)=>`${v>0?'+':''}${v}%`;
   const l0=L[hs[0]], H=P.hist||{};
   const cell=(h)=>{const x=L[h],up=x.p_up,cls=up>=55?'up':up<=45?'down':'';return `<div class="ln-h"><span class="hint">${esc(h)} 뒤</span><b class="${cls}">${up>=50?'▲ 오를 확률 '+pc(up):'▼ 내릴 확률 '+pc(100-up)}</b><span class="ln-bar"><i style="width:${up}%"></i></span><span class="hint">A ${x.a&&x.a.p!=null?pc(x.a.p):'—'} · B ${x.b&&x.b.p!=null?pc(x.b.p):'—'}</span></div>`};
-  const a=l0.a||{}, b=l0.b||{};
-  return `<div class="ln"><div class="ln-g">${hs.map(cell).join('')}</div>
+  const a=l0.a||{}, b=l0.b||{}, C=FXDecide.of(D,'nz','mid');
+  const say=C.d.kind==='mixed'?"3개월은 규칙 신호와 방향이 엇갈려, '오늘' 탭 결론에는 방향을 넣지 않았어요.":"이 확률과 규칙 신호를 합친 결론은 '오늘' 탭에 있어요.";
+  return `<div class="ln"><div class="ln-g">${hs.map(cell).join('')}</div><p class="hint">${say}</p>
     <details class="ln-why"><summary>근거 보기 · 지금 1년 범위 ${Math.round(l0.pos)}% 위치, 최근 30거래일 ${sg(l0.r30)}</summary>
     <ul class="hint">
       <li><b>A. 비슷한 과거 상황</b> (${esc(a.kind||'')} 같은 날): ${hs.map((h)=>{const x=L[h].a||{};return x.n?`${esc(h)} 뒤 ${x.up}/${x.n}일 상승 · 서로 다른 시기 ${x.ep}번 · 변화 중간값 ${sg(x.p50)} (10~90%: ${sg(x.p10)}~${sg(x.p90)})`:`${esc(h)} 표본 없음`}).join('<br>')}</li>
@@ -794,18 +810,21 @@ function cbBox(h){
   const C=D.forecast&&D.forecast.cb, el=$('#fc-cb'); if(!C||!C.banks){el.innerHTML='';return}
   const today=new Date(new Date().toISOString().slice(0,10)), end=new Date(today.getTime()+Math.round(h.days*7/5)*864e5);
   const BI={hike:'인상 쪽',hold:'동결 쪽',cut:'인하 쪽'}, FL={nz:'🇳🇿',kr:'🇰🇷',us:'🇺🇸'};
-  const md=(x)=>{const d=new Date(x);return `${d.getUTCMonth()+1}/${d.getUTCDate()}`};
-  const rows=['nz','kr','us'].filter((b)=>C.banks[b]).map((b)=>{const B=C.banks[b];
+  const md=(x)=>{const d=new Date(x);return `${d.getUTCMonth()+1}/${d.getUTCDate()}`}, day=(x)=>new Date(x).toLocaleDateString('en-US',{timeZone:'Pacific/Auckland',month:'numeric',day:'numeric'});
+  const link=(u,t)=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
+  const rows=['nz','kr','us'].filter((b)=>C.banks[b]).map((b)=>{const B=C.banks[b], off=B.pending||B.guidance_old;
     const ms=(B.meetings||[]).filter((m)=>new Date(m.date)>=today).slice(0,3).map((m)=>{const d=new Date(m.date),dd=Math.round((d-today)/864e5),inH=d<=end;
-      return `<li${inH?' class="inh"':''}><span class="num">${md(m.date)}</span> <span class="hint">D-${dd}</span> ${esc(m.kind||'')}${m.exp!=null?` · 예상 <b>${m.exp>0?'+':''}${m.exp.toFixed(2)}%p</b>${m.exp_note?` <span class="hint">(${esc(m.exp_note)})</span>`:''}`:''}</li>`}).join('');
+      return `<li${inH?' class="inh"':''}><span class="num">${md(m.date)}</span> <span class="hint">D-${dd}</span> ${esc(m.kind||'')}${m.exp!=null&&!off?` · 예상 <b>${m.exp>0?'+':''}${m.exp.toFixed(2)}%p</b>${m.exp_note?` <span class="hint">(${esc(m.exp_note)})</span>`:''}`:''}</li>`}).join('');
     const dots=B.dots&&B.dots.median?`<div class="hint">점도표(${esc(B.dots.asof||'')}) 중앙값: ${Object.entries(B.dots.median).map(([y,v])=>`${y==='longer'?'장기':y+'년 말'} ${v}%`).join(' · ')}</div>`:'';
-    return `<div class="cbr"><div class="cbh"><b>${FL[b]||''} ${esc(B.name||b)}</b> <span class="num">${esc(B.rate_label||B.rate+'%')}</span> <span class="tag ${B.bias==='hike'?'u':B.bias==='cut'?'d':''}">${BI[B.bias]||''}</span></div>
-      ${B.last?`<div class="hint">직전 ${md(B.last.date)}: ${esc(B.last.text||'')}</div>`:''}${B.guidance?`<div class="hint">${esc(B.guidance)}</div>`:''}${dots}
+    const chk=B.status==='press'?`언론 보도 기준(임시)${(B.outlets||[]).length?` · ${esc(B.outlets.slice(0,4).join(', '))}`:''}`:B.status==='official'?`공식 통계 확인 · ${link(B.url,B.src||'')}${B.confirmed_to?` ${md(B.confirmed_to)}까지`:''}`:'발표·보도를 읽고 적은 값';
+    return `<div class="cbr"><div class="cbh"><b>${FL[b]||''} ${esc(B.name||b)}</b> <span class="num">${esc(B.rate_label||B.rate+'%')}</span> ${off?'':`<span class="tag ${B.bias==='hike'?'u':B.bias==='cut'?'d':''}">${BI[B.bias]||''}</span>`}</div>
+      ${B.pending?`<div class="mt-w"><b>${md(B.pending.date)} 회의 결과 반영 전</b><span>위 금리는 회의 전 값이에요. 결과를 확인할 때까지 방향 계산에서 뺐어요.</span></div>`:''}
+      ${B.last?`<div class="hint">직전 ${md(B.last.date)}: ${esc(B.last.text||'')} · ${chk}</div>`:''}
+      ${B.guidance&&!B.pending?`<div class="hint">${B.guidance_old?`${md(B.guidance_at)} 가이던스(직전 결정 전에 나온 말이라 계산에서 뺐어요): `:''}${esc(B.guidance)}</div>`:''}${dots}
       ${ms?`<ul class="cbm">${ms}</ul>`:'<div class="hint">예정된 회의 정보 없음</div>'}</div>`}).join('');
-  const age=C.generated_at?Math.max(0,Math.floor((Date.now()-Date.parse(C.generated_at))/864e5)):null;
-  el.innerHTML=`<div class="fcn"><div class="eb">중앙은행 일정·가이던스${age!=null?` · ${age}일 전 확인`:''} <span class="hint">(굵은 줄 = 선택한 기간 안의 회의)</span></div>${rows}
-    ${(C.sources||[]).length?`<div class="eb" style="margin-top:8px">출처: ${C.sources.slice(0,8).map((x)=>/^https:\/\//.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)).join(' · ')}</div>`:''}
-    <div class="hint" style="margin-top:6px">예상치가 없는 회의는 가이던스 방향만 반영(0.25%p × 40%). 시장 기대(선물)가 아니라 공식 발표·보도 기준이라 실제 결정과 다를 수 있어요.</div></div>`;
+  el.innerHTML=`<div class="fcn"><div class="eb">중앙은행 금리·일정${C.checked_at?` · 금리 확인 ${day(C.checked_at)}`:''}${C.generated_at?` · 가이던스 확인 ${day(C.generated_at)}`:''} <span class="hint">(굵은 줄 = 선택한 기간 안의 회의)</span></div>${rows}
+    ${(C.sources||[]).length?`<details class="vt"><summary>출처 ${C.sources.length}개</summary><div class="eb">${C.sources.map((x)=>link(x.url,x.title)).join(' · ')}</div></details>`:''}
+    <div class="hint" style="margin-top:6px">금리는 매일 공식 통계로 확인하고, 회의 다음 날 통계가 아직이면 여러 언론이 같은 숫자를 전할 때만 임시로 넣어요. 예상치가 없는 회의는 가이던스 방향만 반영(0.25%p × 40%)해요. 시장 기대(선물)가 아니라 실제 결정과 다를 수 있어요.</div></div>`;
 }
 function setView(v,push){
   const v0=String(v||'').split('/')[0];   // #bank/usd 처럼 하위 묶음이 붙어도 탭은 앞부분으로
@@ -814,25 +833,6 @@ function setView(v,push){
   $('#tabs').innerHTML=VIEWS.map(([k,l,i])=>`<button type="button" data-view="${k}" ${k===view?'aria-current="page"':''}><span aria-hidden="true">${i}</span>${l}</button>`).join('');
   if(push){try{history.replaceState(null,'','#'+view)}catch(e){}window.scrollTo(0,0)}
   if(D&&view==='outlook')chart();
-}
-const dirOf=(h)=>h?(h.score>=.12?1:h.score<=-.12?-1:0):0;
-function today(){
-  const F=D.forecast, box=$('#td-panel');
-  if(!F||!F.horizons){box.hidden=true;return}
-  box.hidden=false;
-  const sg=D.signal, s=dirOf(F.horizons.short), m=dirOf(F.horizons.mid), d=s+m;   // 단기·중기 방향 합
-  // 한국으로(NZD→KRW)는 환율이 높을수록, 뉴질랜드로(KRW→NZD)는 낮을수록 유리
-  const line=(good,want)=>{
-    const helps=d*want;   // 앞으로의 방향이 내게 유리해지는 쪽이면 +
-    if(helps>0) return good.includes('불리')?'지금은 불리한 수준이고, 신호는 나아지는 쪽이에요. 급한 돈만 보내고 나머지는 기다리거나 나눠 보내기.':'신호는 더 나아지는 쪽이에요. 급하지 않으면 나눠 보내기.';
-    if(helps<0) return good.includes('유리')?'지금이 유리한 수준이고, 신호는 나빠지는 쪽이에요. 미루기보다 먼저 보내는 쪽.':good.includes('불리')?'이미 불리한 수준인데 신호도 더 나빠지는 쪽이에요. 급한 돈만 보내고, 나머지는 여러 번에 나눠 보내기.':'신호는 더 불리해지는 쪽이에요. 보낼 돈이면 일부를 먼저 보내고 나머지는 나눠 보내기.';
-    return good.includes('유리')?'지금이 유리한 수준이고 방향 신호는 엇갈려요. 보낼 돈이면 지금도 괜찮아요.':'방향 신호가 엇갈려요. 날짜를 나눠 보내면 평균에 가까워져요.';
-  };
-  $('#td-advice').innerHTML=`<div><span class="hint">🇳🇿→🇰🇷 한국으로 보낼 때 · 지금 ${esc(sg.to_kr)}</span><b>${line(sg.to_kr,1)}</b></div><div><span class="hint">🇰🇷→🇳🇿 뉴질랜드로 보낼 때 · 지금 ${esc(sg.to_nz)}</span><b>${line(sg.to_nz,-1)}</b></div>`;
-  $('#td-hz').innerHTML=Object.entries(F.horizons).map(([k,h])=>{const c=dirOf(h);return `<button type="button" data-go="${k}"><span class="hint">${esc(h.name)}</span><b class="${c>0?'u':c<0?'d':''}">${c>0?'▲':c<0?'▼':'●'} ${esc(h.label)}</b><span class="hint">상승 ${h.up} · 하락 ${h.down} ›</span></button>`}).join('');
-  const now=new Date().toLocaleDateString('sv-SE',{timeZone:'Pacific/Auckland'});
-  const ev=((FN&&FN.events)||[]).filter((e)=>e.date>=now).sort((a,b)=>a.date<b.date?-1:1).slice(0,5);
-  $('#td-events').innerHTML=ev.length?ev.map((e)=>{const n=Math.round((Date.parse(e.date)-Date.parse(now))/864e5);return `<div class="ev"><b>${n===0?'오늘':'D-'+n}</b><span>${esc(e.text)} <span class="hint">${esc(e.date.slice(5).replace('-','/'))}</span></span></div>`}).join(''):'<p class="hint">중앙은행 회의와 유제품 경매 일정은 매주 월요일 해설이 써지면 여기에 표시돼요.</p>';
 }
 function decomp(){
   const dc=D.forecast&&D.forecast.decomp, box=$('#dc-panel');
@@ -872,24 +872,33 @@ function fcChanges(){
   box.innerHTML=`<div class="chg2"><span class="hint">${esc(old.date.slice(5).replace('-','/'))} 이후 달라진 점</span>${rows.join('')||'<div>달라진 요인이 없어요.</div>'}</div>`;
 }
 function split(){
-  const F=D.forecast, box=$('#sp-panel');
-  if(!F||!F.horizons){box.hidden=true;return}
-  box.hidden=false;
-  const h=F.horizons[fhz]||F.horizons.mid, last=D.pairs.KRW.last, sd=Math.log(h.band.hi68/last)/Math.sqrt(h.days);
+  const F=D.forecast, box=$('#split');
+  if(!F||!F.horizons){box.innerHTML='<p class="hint">변동 범위 자료가 아직 없어요.</p>';return}
+  const h=F.horizons[fhz]||F.horizons.mid, last=nowRate(), k0=D.pairs.KRW.last, sd=Math.log(h.band.hi68/k0)/Math.sqrt(h.days), nz=FXSend.get().dir==='nz', fm=nz?FXSend.nzS:FXSend.wonS;
   $('#sp-n').innerHTML=[2,4,8].map((n)=>`<button type="button" data-spn="${n}" aria-pressed="${n===spn}">${n}번</button>`).join('');
   const avgSd=(n)=>{let v=0;for(let i=0;i<n;i++)for(let j=0;j<n;j++)v+=Math.min(i,j)*h.days/n;return sd*Math.sqrt(v)/n};
-  const row=(l,s,note)=>`<tr><td>${l}</td><td class="r num">${s?`${f2(last*Math.exp(-s))} ~ ${f2(last*Math.exp(s))}`:f2(last)}</td><td class="r num">${s?'±'+(100*(Math.exp(s)-1)).toFixed(1)+'%':'확정'}</td><td>${note}</td></tr>`;
   // 범위 띠: 같은 환율 축 위에 한 번에(점) · 2·4·8번 나눠서 · 기간 끝에 한 번에 — 진한 띠 68%, 옅은 띠 90%, 고른 횟수는 굵게
-  const Z=1.645, sEnd=sd*Math.sqrt(h.days);
+  const Z=1.645, sEnd=sd*Math.sqrt(h.days), get=(z)=>{const a=FXSend.out(last*Math.exp(-z)),b=FXSend.out(last*Math.exp(z));return `${fm(Math.min(a,b))} ~ ${fm(Math.max(a,b))}`};
+  const row=(l,s,note)=>`<tr><td data-l="방법"><b>${l}</b><br><small>${note}</small></td><td class="r num" data-l="환율 68%">${s?`${f2(last*Math.exp(-s))}~${f2(last*Math.exp(s))}`:f2(last)}</td><td class="r num" data-l="받는 돈 68%">${s?get(s):FXSend.outS(last)}</td></tr>`;
   const R=[{l:'오늘 한 번에',s:0,on:false},...[2,4,8].map((n)=>({l:`${n}번 나눠서`,s:avgSd(n),on:n===spn,n})),{l:'기간 끝에 한 번에',s:sEnd,on:false}];
   const a0=last*Math.exp(-Z*sEnd)*.997, a1=last*Math.exp(Z*sEnd)*1.003, X=(v)=>((v-a0)/(a1-a0)*100).toFixed(2);
   const band=(s,z,c)=>{const lo=last*Math.exp(-z*s),hi=last*Math.exp(z*s);return `<i${c?` class="${c}"`:''} style="left:${X(lo)}%;width:${(+X(hi)-+X(lo)).toFixed(2)}%"></i>`};
   const rows=R.map((r)=>`<div class="spr${r.on?' on':''}"${r.n?` data-spn="${r.n}" role="button" tabindex="0" style="cursor:pointer"`:''} aria-label="${esc(r.l)}: ${r.s?`68% ${f2(last*Math.exp(-r.s))}~${f2(last*Math.exp(r.s))}원, 90% ${f2(last*Math.exp(-Z*r.s))}~${f2(last*Math.exp(Z*r.s))}원`:`${f2(last)}원 확정`}">
       <span>${esc(r.l)}</span><div class="spt">${r.s?band(r.s,Z,'')+band(r.s,1,'c'):''}${r.s?`<em style="left:${X(last)}%"></em>`:`<b style="left:${X(last)}%"></b>`}</div><span class="w">${r.s?'±'+(100*(Math.exp(r.s)-1)).toFixed(1)+'%':'확정'}</span></div>`).join('');
-  $('#split').innerHTML=`<div class="spv">${rows}
+  const C=FXDecide.of(D,FXSend.get().dir,'mid'), s1=avgSd(spn);
+  box.innerHTML=`<p class="fc-me ${C.tone}"><b>지금 답: ${esc(C.head)}</b>${esc(C.why)}</p>
+    <p class="sp-sum">오늘 한 번에 보내면 <b>${FXSend.outS(last)}</b>로 정해져요. ${esc(h.name)} 동안 ${spn}번에 나누면 열에 일곱은 <b>${get(s1)}</b>, 기간 끝에 한 번에 보내면 ${get(sEnd)} 사이예요.</p>
+    <div class="spv">${rows}
     <div class="spr" aria-hidden="true"><span></span><div class="sp-ax"><span style="left:0">${Math.round(a0)}</span><span style="left:${X(last)}%">지금 ${Math.round(last)}</span><span style="left:100%">${Math.round(a1)}</span></div><span></span></div>
-    <div class="hb-ax"><span>← 낮을수록 뉴질랜드로 보낼 때 유리</span><span>한국으로 보낼 때 유리 →</span></div></div>
-    <details class="vt"><summary>숫자로 보기</summary><div class="tbl"><table><thead><tr><th>${esc(h.name)} 동안</th><th class="r">평균 환율 범위(68%)</th><th class="r">폭</th><th></th></tr></thead><tbody>${row('오늘 한 번에',0,'지금 환율로 확정')}${row(`${spn}번 나눠서`,avgSd(spn),'첫 회는 오늘')}${row('기간 끝에 한 번에',sEnd,'가장 넓은 범위')}</tbody></table></div></details>`;
+    <div class="hb-ax">${nz?'<span>← 낮을수록 더 받아요</span><span></span>':'<span></span><span>높을수록 더 받아요 →</span>'}</div></div>
+    <details class="vt"><summary>숫자로 보기</summary><div class="tbl"><table class="rt"><thead><tr><th>${esc(h.name)} 동안</th><th class="r">평균 환율(68%)</th><th class="r">받는 돈(68%)</th></tr></thead><tbody>${row('오늘 한 번에',0,'지금 환율로 확정')}${row(`${spn}번 나눠서`,s1,'첫 회는 오늘')}${row('기간 끝에 한 번에',sEnd,'가장 넓은 범위')}</tbody></table></div></details>
+    <p class="hint">기간은 '전망' 탭에서 고른 ${esc(h.name)}이에요. 진한 띠 68%, 옅은 띠 90%. 과거 1년 흔들림만으로 계산했고 방향은 넣지 않았어요. 나누면 평균은 그대로이고 범위가 좁아지지만, 고정 수수료는 보낼 때마다 붙어요.</p>`;
+}
+// 보내는 방식(이번 돈 · 매달 · 큰돈): 한 카드 안에서 바꿔 본다
+function setHow(k){
+  how=['once','month','big'].includes(k)?k:'once';
+  document.querySelectorAll('#how-seg [data-how]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.how===how)));
+  $('#how-once').hidden=how!=='once'; $('#rp-panel').hidden=how!=='month'; $('#planner').hidden=how!=='big';
 }
 document.addEventListener('keydown',(e)=>{const r=e.target.closest&&e.target.closest('.spr[data-spn]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}});
 function siglog(){
@@ -908,31 +917,37 @@ function siglog(){
       <div class="hint">${n?`그럴 법한 범위 ${Math.round(lo)}~${Math.round(hi)}% · `:''}${bt?`과거 검증 ${bt.rate}% (${bt.n}회)`:'과거 검증 없음'}</div>
       <div class="hc-vd">${verdict}</div></div>`}).join('');
   $('#lg-sum').innerHTML=Object.entries(hz).map(([k,h])=>`${esc(h.name)}: ${h.live&&h.live.n?`${h.live.hit}/${h.live.n}회 적중`:'채점 전'}${h.live&&h.live.open?` · 대기 ${h.live.open}건`:''}`).join(' · ');
-  $('#siglog').innerHTML=lg.length?`<table><thead><tr><th>신호일</th><th>기간</th><th>방향</th><th class="r">그날 환율</th><th>결과</th></tr></thead><tbody>${lg.slice(0,40).map((e)=>`<tr><td class="num">${esc(e.date)}</td><td>${esc((hz[e.hz]||{}).name||e.hz)}</td><td class="${e.dir>0?'up':'down'}">${e.dir>0?'▲ 상승':'▼ 하락'}</td><td class="r num">${f2(e.rate)}</td><td>${e.ok==null?'<span class="hint">대기</span>':e.ok?'<span class="up">적중</span>':'<span class="down">빗나감</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="hint">아직 기록된 신호가 없어요. 중립이 아닌 신호가 나온 날부터 쌓여요.</p>';
+  $('#siglog').innerHTML=lg.length?`<table><thead><tr><th>신호일</th><th>기간 · 방향</th><th class="r">그날 환율</th><th>결과</th></tr></thead><tbody>${lg.slice(0,40).map((e)=>`<tr><td class="num">${esc(e.date)}</td><td>${esc((hz[e.hz]||{}).name||e.hz)} <span class="${e.dir>0?'up':'down'}">${e.dir>0?'▲ 상승':'▼ 하락'}</span></td><td class="r num">${f2(e.rate)}</td><td>${e.ok==null?'<span class="hint">대기</span>':e.ok?'<span class="up">적중</span>':'<span class="down">빗나감</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="hint">아직 기록된 신호가 없어요. 중립이 아닌 신호가 나온 날부터 쌓여요.</p>';
 }
 function calc(){
   if(!D)return;
-  const r=nowRate(), dir=$('#c-dir').value, amt=NumFmt.parse($('#c-amt').value), fee=NumFmt.parse($('#c-fee').value), mar=(+$('#c-mar').value||0)/100;
-  const base=Math.max(0,amt-fee);
-  $('#c-amt-ko').textContent=dir==='kr2nz'?NumFmt.ko(amt):'';
-  if(dir==='nz2kr'){const v=base*r*(1-mar);$('#c-out').textContent=`${Math.round(v).toLocaleString('ko-KR')}원`;$('#c-note').textContent=`적용 환율 ${f2(r*(1-mar))}원 (기준 ${f2(r)}원)`}
+  const r=nowRate(), S=FXSend.get(), amt=S.amt, fee=NumFmt.parse($('#c-fee').value), mar=(+$('#c-mar').value||0)/100, base=Math.max(0,amt-fee);
+  $('#c-fee-u').textContent=S.dir==='nz'?'(원)':'(NZ$)';
+  $('#c-lbl').textContent=`${FXSend.inS()} 보내면 받는 금액 (추정)`;
+  if(S.dir==='kr'){const v=base*r*(1-mar);$('#c-out').textContent=`${Math.round(v).toLocaleString('ko-KR')}원`;$('#c-note').textContent=`적용 환율 ${f2(r*(1-mar))}원 (기준 ${f2(r)}원)`}
   else{const v=base/(r*(1+mar));$('#c-out').textContent=`NZ$${v.toLocaleString('en-NZ',{maximumFractionDigits:2})}`;$('#c-note').textContent=`적용 환율 ${f2(r*(1+mar))}원/NZ$ (기준 ${f2(r)}원)`}
+  // 원화로 보낼 때: 남은 무증빙 한도 안인지 한 줄로 (자세한 내용은 아래 '연간 송금 한도')
+  const L=window.FXLimit&&FXLimit.st, le=$('#c-lim'); le.hidden=!(S.dir==='nz'&&L);
+  if(!le.hidden)le.innerHTML=amt<=L.remKRW?`증빙 없이 보낼 수 있는 한도 안이에요 (${L.mode==='calendar'?'올해':'최근 12개월 기준'} 남은 한도 US$${Math.round(L.rem).toLocaleString('en-US')}).`:`<b class="down">증빙 없는 송금 한도를 넘어요.</b> 남은 한도는 ${esc(FXSend.wonS(L.remKRW))}(US$${Math.round(L.rem).toLocaleString('en-US')})이라, 나머지는 해외이주비·유학비처럼 증빙이 있는 송금으로 보내야 해요.`;
   quotes();
 }
 // 업체 견적 비교(점 그래프): 수집한 견적(NZ$ 기준 금액)을 계산기 금액에 맞춰 환산해 받는 원화 순으로 — 받는 금액 ≈ (금액 − 업체 고정 수수료) × 업체 적용 환율
 // 가로축은 최저~최고 사이만 보여 차이를 크게 보이게 한다(0부터가 아님). 계산기에 수수료·마진을 넣으면 '내가 넣은 조건'도 같은 축에 빈 점으로
 function quotes(){
-  const q=D.quotes, box=$('#quotes'), pv=$('#c-prov');
-  if(!(q&&q.providers&&q.providers.length)){$('#q-sub').textContent='';box.innerHTML='<p class="hint">업체 견적을 받지 못했습니다. 위 계산기에 쓰는 업체의 수수료와 마진을 넣어 비교하세요.</p>';pv.textContent='';return}
-  const dir=$('#c-dir').value, a=NumFmt.parse($('#c-amt').value), amt=dir==='nz2kr'&&a>0?a:q.amount;
+  const q=D.quotes, box=$('#quotes'), S=FXSend.get(), kr=S.dir==='kr';
+  // 견적은 NZD→KRW 방향만 모을 수 있다. 원화로 보낼 때는 은행·경로 비용(routes.js 가 #sd-best 를 채움)
+  box.hidden=!kr; $('#q-sub').hidden=!kr; $('#q-nz').hidden=kr; $('#q-h').textContent=kr?'업체별 견적':'어디로 보내면 덜 들까';
+  if(!kr)return;
+  if(!(q&&q.providers&&q.providers.length)){$('#q-sub').textContent='';box.innerHTML='<p class="hint">업체 견적을 받지 못했습니다. 위 계산기에 쓰는 업체의 수수료와 마진을 넣어 비교하세요.</p>';return}
+  const amt=S.amt;
   const fee=NumFmt.parse($('#c-fee').value), mar=(+$('#c-mar').value||0)/100, r0=nowRate();
   const rows=q.providers.filter((p)=>p.rate).map((p)=>({n:p.name,fee:p.fee,rate:p.rate,v:Math.max(0,amt-(p.fee||0))*p.rate}));
-  if(dir==='nz2kr'&&(fee>0||mar>0))rows.push({n:'내가 넣은 조건',mine:true,fee,rate:r0*(1-mar),v:Math.max(0,amt-fee)*r0*(1-mar)});
+  if(fee>0||mar>0)rows.push({n:'내가 넣은 조건',mine:true,fee,rate:r0*(1-mar),v:Math.max(0,amt-fee)*r0*(1-mar)});
   rows.sort((x,y)=>y.v-x.v);
   const fd=new Date(q.fetched).toLocaleDateString('ko-KR');
   $('#q-sub').textContent=`NZ$${amt.toLocaleString('en-NZ')} 보낼 때${amt!==q.amount?` (NZ$${q.amount.toLocaleString('en-NZ')} 견적 비율로 환산)`:''} · ${fd} 수집`;
   const table=`<details class="vt"><summary>원본 견적 표 (NZ$${q.amount.toLocaleString('en-NZ')} 기준)</summary><div class="tbl"><table><thead><tr><th>업체</th><th class="r">받는 금액</th><th class="r">수수료</th><th class="r">적용 환율</th></tr></thead><tbody>${q.providers.map((p)=>`<tr><td>${esc(p.name)}</td><td class="r num">${p.received.toLocaleString('ko-KR')}원</td><td class="r num">${p.fee==null?'—':'NZ$'+p.fee}</td><td class="r num">${p.rate??'—'}</td></tr>`).join('')}</tbody></table></div></details>`;
-  if(!rows.length){box.innerHTML=table+`<p class="hint">${esc(q.source)}</p>`;pv.textContent='';return}
+  if(!rows.length){box.innerHTML=table+`<p class="hint">${esc(q.source)}</p>`;return}
   const best=rows[0].v, low=rows[rows.length-1].v, span=best-low||Math.max(1,best*.01), x0=low-span*.12, x1=best+span*.12, X=(v)=>((v-x0)/(x1-x0)*100).toFixed(2);
   const vz=rows.map((r,i)=>{const gap=best-r.v, top=i===0&&!r.mine;
     return `<div class="qr" role="img" aria-label="${esc(r.n)} ${won(r.v)}${gap>0.5?`, 1위보다 ${won(gap)} 적음`:', 가장 많음'}">
@@ -940,32 +955,20 @@ function quotes(){
       <div class="qt">${gap>0.5?`<i class="gap" style="left:${X(r.v)}%;width:${(+X(best)-+X(r.v)).toFixed(2)}%"></i>`:''}<i class="dot${top?' best':''}${r.mine?' mine':''}" style="left:${X(r.v)}%"></i></div>
       <span class="gp">${gap>0.5?`<b class="down">−${won(gap)}</b><br><span class="hint">${(gap/best*100).toFixed(1)}% 적게</span>`:'<b class="up">가장 많이</b>'}</span>
       <span class="sub">${r.fee!=null?`수수료 NZ$${(+r.fee).toLocaleString('en-NZ')} · `:''}적용 환율 ${f2(r.rate)}원${r.mine?` (기준 ${f2(r0)}원에서 마진 ${(mar*100).toFixed(1)}%)`:''}</span></div>`}).join('');
-  box.innerHTML=`<div class="qv">${vz}<div class="hb-ax" aria-hidden="true"><span>← 덜 받음</span><span>가로축: 받는 원화(최저~최고 사이만)</span><span>더 받음 →</span></div></div>${table}<p class="hint" style="margin-top:6px">${esc(q.source)}${dir!=='nz2kr'?' · 견적은 NZD→KRW 방향만 수집돼요':''}</p>`;
-  pv.innerHTML=dir==='nz2kr'&&a>0&&rows.length>1?`이 금액이면 <b>${esc(rows[0].n)}</b>가 가장 많이 줘요 (${won(rows[0].v)}) · 업체별 차이는 아래 '업체별 견적' 그래프`:'';
+  box.innerHTML=`<div class="qv">${vz}<div class="hb-ax" aria-hidden="true"><span>← 덜 받음</span><span>가로축: 받는 원화(최저~최고 사이만)</span><span>더 받음 →</span></div></div>${table}<p class="hint" style="margin-top:6px">${esc(q.source)}</p>`;
 }
-// 내 목표 환율(이 기기): { up: 원, dn: 원 } — My Hub(같은 주소)도 읽는다
-function loadT(){try{return JSON.parse(localStorage.getItem('fx.targets')||'{}')||{}}catch(e){return {}}}
-function targets(){
-  if(!D)return;
-  const t=loadT(), r=nowRate(), up=$('#t-up'), dn=$('#t-dn');
-  if(document.activeElement!==up)up.value=t.up||''; if(document.activeElement!==dn)dn.value=t.dn||'';
-  const parts=[];
-  if(t.up)parts.push(r>=t.up?`🔔 지금 ${f2(r)}원 — NZD→KRW 목표 ${f2(t.up)}원에 닿았어요`:`NZD→KRW 목표 ${f2(t.up)}원까지 ${f2(t.up-r)}원 (${((t.up/r-1)*100).toFixed(1)}%)`);
-  if(t.dn)parts.push(r<=t.dn?`🔔 지금 ${f2(r)}원 — KRW→NZD 목표 ${f2(t.dn)}원 아래예요`:`KRW→NZD 목표 ${f2(t.dn)}원까지 ${f2(r-t.dn)}원 (${((1-t.dn/r)*100).toFixed(1)}%)`);
-  $('#t-st').textContent=parts.join(' · ')||'목표를 넣으면 지금 환율과의 거리를 보여 드려요.';
-}
-['#t-up','#t-dn'].forEach((sel)=>document.addEventListener('change',(e)=>{if(e.target.matches&&e.target.matches(sel)){const t=loadT(),v=parseFloat(e.target.value);t[sel==='#t-up'?'up':'dn']=isFinite(v)&&v>0?v:null;try{localStorage.setItem('fx.targets',JSON.stringify(t))}catch(err){};window.FXSync&&FXSync.saved('fx.targets');targets()}}));
-addEventListener('fx:sync',()=>{if(D)targets()});
 // 실시간 환율: 데일리 브리프·허브와 같은 출처(Coinbase 1분 갱신, 실패 시 ECB 고시). 신호·차트·예측은 하루 마감 값 그대로
 let LIVE=null;
-function nowRate(){return LIVE&&LIVE.v?LIVE.v:D.pairs.KRW.last}
+function nowRate(){return LIVE&&LIVE.v?LIVE.v:D?D.pairs.KRW.last:0}
+window.FXApp={now:nowRate};
 async function fetchLive(){
   const get=async(u)=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
   let v=Number((await get('https://api.coinbase.com/v2/exchange-rates?currency=NZD'))?.data?.rates?.KRW), src='실시간';
   if(!(isFinite(v)&&v>0)){v=Number((await get('https://api.frankfurter.dev/v1/latest?base=NZD&symbols=KRW'))?.rates?.KRW);src='ECB 고시'}
   if(!(isFinite(v)&&v>0))return;
   LIVE={v:Math.round(v*100)/100,src,at:new Date()};
-  showLive(); calc(); targets();
+  showLive(); calc(); split();
+  window.dispatchEvent(new Event('fx:live'));
 }
 function showLive(){
   const k=D.pairs.KRW; if(!LIVE)return;
@@ -973,52 +976,45 @@ function showLive(){
   $('#ratelbl').textContent=`NZD 1 = 원 · ${LIVE.src==='실시간'?`실시간 ${t}`:LIVE.src}`;
   $('#rate').innerHTML=`${f2(LIVE.v)}<small>원</small>`;
   const ref=$('#rateref'); ref.hidden=false;
-  ref.innerHTML=`${k.date.slice(5).replace('-','/')} ECB 마감 ${f2(k.last)}원 대비 <b style="color:var(${x>0?'--good':x<0?'--bad':'--muted'})">${x>0?'▲':x<0?'▼':'＝'}${f2(Math.abs(x))}</b> · 아래 신호·그래프는 마감 값 기준`;
+  ref.innerHTML=`${k.date.slice(5).replace('-','/')} ECB 마감 ${f2(k.last)}원 대비 <b style="color:var(${x>0?'--good':x<0?'--bad':'--muted'})">${x>0?'▲':x<0?'▼':'＝'}${f2(Math.abs(x))}</b> · 신호·그래프는 마감 값 기준`;
 }
 setInterval(()=>{if(D&&document.visibilityState==='visible')fetchLive()},60000);
 document.addEventListener('visibilitychange',()=>{if(D&&document.visibilityState==='visible')fetchLive()});
 function render(){
-  const k=D.pairs.KRW, sg=D.signal;
+  const k=D.pairs.KRW;
   $('#asof').textContent=`기준일 ${k.date} · 갱신 ${new Date(D.generated_at).toLocaleString('ko-KR',{timeZone:'Pacific/Auckland',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} (오클랜드)`;
   $('#rate').innerHTML=`${f2(k.last)}<small>원</small>`;
   $('#chg').innerHTML=[['1주','1w'],['1개월','1m'],['3개월','3m'],['1년','1y']].map(([l,c])=>`<span>${l} ${pc(k.chg[c])}</span>`).join('');
-  $('#gi').style.left=`${Math.max(0,Math.min(100,k.pct1y))}%`;
-  $('#lo52').textContent=`1년 최저 ${f2(k.lo52)}`; $('#hi52').textContent=`1년 최고 ${f2(k.hi52)}`;
-  const cls=(t)=>t.includes('유리')?'g':t.includes('불리')?'r':'';
-  let dir=''; try{dir=localStorage.getItem('fx.dir')||''}catch(e){}
-  [['#s-kr',sg.to_kr,'kr'],['#s-nz',sg.to_nz,'nz']].forEach(([id,t,k])=>{const e=$(id);e.className='sig '+cls(t)+(dir?(dir===k?' main':' mini'):'');e.querySelector('b').textContent=t;e.querySelectorAll('.hint')[1].textContent=sg.trend});
-  if(dir==='nz')$('#s-nz').after($('#s-kr')); else $('#s-kr').after($('#s-nz'));
-  document.querySelector('.sigs').classList.toggle('has-main',!!dir);
-  $('#dirpick').innerHTML=`<span>주로 보내는 방향</span>${[['kr','🇳🇿→🇰🇷 한국으로'],['nz','🇰🇷→🇳🇿 뉴질랜드로'],['','둘 다']].map(([k,l])=>`<button type="button" data-dir="${k}" aria-pressed="${dir===k}">${l}</button>`).join('')}`;
   // 30일 미니 그래프
   { const sv=D.series&&D.series.KRW?D.series.KRW.slice(-30).filter((x)=>x!=null):[];
     if(sv.length>2){const mn=Math.min(...sv),mx=Math.max(...sv),W=200,H=46,pts=sv.map((v,i)=>`${(i/(sv.length-1)*W).toFixed(1)},${(H-4-(v-mn)/((mx-mn)||1)*(H-8)).toFixed(1)}`).join(' ');
       const up=sv[sv.length-1]>=sv[0];
       $('#spark30').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(${up?'--good':'--bad'})" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${W}" cy="${pts.split(' ').pop().split(',')[1]}" r="3" fill="var(${up?'--good':'--bad'})"/></svg><small>최근 30일 ${up?'▲':'▼'} ${f2(Math.abs(sv[sv.length-1]-sv[0]))}원</small>`;} }
-  $('#sigtext').textContent=`지금 NZD/KRW 는 ${sg.text}. 이 줄은 과거 위치예요.`;
   $('#range').innerHTML=RANGES.map(([d,l])=>`<button type="button" data-r="${d}" aria-pressed="${d===range}">${l}</button>`).join('');
-  forecast(); downside(); today(); decomp(); split(); siglog(); chart(); calc(); targets();
+  forecast(); downside(); decomp(); split(); setHow(how); siglog(); chart(); calc();
   if(LIVE)showLive(); else fetchLive();
-  $('#others').innerHTML=`<table><thead><tr><th>NZD 1 =</th><th class="r">지금</th><th class="r">1주</th><th class="r">1개월</th><th class="r">1년</th><th class="r">1년 위치</th></tr></thead><tbody>${Object.entries(D.pairs).map(([s,p])=>`<tr><td>${s}</td><td class="r num">${s==='KRW'?f2(p.last):p.last.toFixed(4)}</td><td class="r">${pc(p.chg['1w'])}</td><td class="r">${pc(p.chg['1m'])}</td><td class="r">${pc(p.chg['1y'])}</td><td class="r num">${p.pct1y}%</td></tr>`).join('')}</tbody></table>`;
+  $('#others').innerHTML=`<table><thead><tr><th>NZD 1 =</th><th class="r">지금</th><th class="r hide-s">1주</th><th class="r">1개월</th><th class="r">1년</th><th class="r">1년 위치</th></tr></thead><tbody>${Object.entries(D.pairs).map(([s,p])=>`<tr><td>${s}</td><td class="r num">${s==='KRW'?f2(p.last):p.last.toFixed(4)}</td><td class="r hide-s">${pc(p.chg['1w'])}</td><td class="r">${pc(p.chg['1m'])}</td><td class="r">${pc(p.chg['1y'])}</td><td class="r num">${p.pct1y}%</td></tr>`).join('')}</tbody></table>`;
   const al=(D.alerts||[]).slice().reverse();
   $('#alerts').innerHTML=al.length?`<ul>${al.map((a)=>`<li><span class="num">${esc(a.date)}</span> ${esc(a.text)}</li>`).join('')}</ul>`:'<p class="hint">최근 60일 알림 없음</p>';
 }
 document.addEventListener('click',(e)=>{const tv=e.target.closest('button[data-view]');if(tv){setView(tv.dataset.view,true);return}
-  const dp=e.target.closest('[data-dir]');if(dp&&D){try{dp.dataset.dir?localStorage.setItem('fx.dir',dp.dataset.dir):localStorage.removeItem('fx.dir')}catch(err){};render();return}
+  const hw=e.target.closest('[data-how]');if(hw){setHow(hw.dataset.how);try{localStorage.setItem('fx.how',how)}catch(err){};return}
   const go=e.target.closest('[data-go]');if(go&&D){fhz=go.dataset.go;forecast();split();setView('outlook',true);return}
   if(e.target.closest('[data-fcall]')&&D){fcAll=!fcAll;forecast();return}
   const sn=e.target.closest('[data-spn]');if(sn&&D){spn=+sn.dataset.spn;split();return}
   const f=e.target.closest('[data-fhz]');if(f&&D){fhz=f.dataset.fhz;try{localStorage.setItem('fx.fhz',fhz)}catch(err){};forecast();split();chart();return}const b=e.target.closest('[data-r]');if(!b||!D)return;range=+b.dataset.r;try{localStorage.setItem('fx.range',range)}catch(err){};$('#range').querySelectorAll('button').forEach((x)=>x.setAttribute('aria-pressed',String(+x.dataset.r===range)));chart()});
 document.querySelectorAll('input[data-num]').forEach((el)=>{el.value=NumFmt.fmt(el.value)});
-['#c-dir','#c-amt','#c-fee','#c-mar'].forEach((s)=>$(s).addEventListener('input',calc));
-fetch('notes/fx-notes.json',{cache:'no-store'}).then((r)=>r.ok?r.json():null).catch(()=>null).then((n)=>{FN=n;if(D){forecast();today()}});
+['#c-fee','#c-mar'].forEach((s)=>$(s).addEventListener('input',calc));
+addEventListener('fx:send',()=>{if(D){forecast();split();calc()}});
+addEventListener('fx:limit',()=>{if(D)calc()});
 setView((location.hash||'').slice(1)||'today');
 addEventListener('hashchange',()=>setView((location.hash||'').slice(1)));
 fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(r.status)).then((d)=>{D=d;render();window.__FX=d;window.dispatchEvent(new CustomEvent('fx:data',{detail:d}))})
-  .catch(()=>{$('#asof').textContent='';document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<div class="err">환율 데이터를 아직 만들지 못했습니다. 첫 자동 갱신 뒤에 다시 열어 주세요.</div>')});
+  .catch((e)=>{console.error(e);$('#asof').textContent='';document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<div class="err">환율 데이터를 아직 만들지 못했습니다. 첫 자동 갱신 뒤에 다시 열어 주세요.</div>')});
 })();
 </script>
 <script src="sync.js"></script>
+<script src="home.js"></script>
 <script src="limit.js"></script>
 <script src="planner.js"></script>
 <script src="remit.js"></script>

@@ -1,10 +1,10 @@
 // 사람별 송금 관리 코드 — English Trainer·NZ Drive 와 같은 방식(코드별 저장, 서버에는 코드의 해시만 키로 남음).
-// 코드를 넣으면 송금 기록·정기 계획·월말 잔액·이주비 확인서·목표 환율이 그 코드에 묶여 기기 사이에 이어지고,
+// 코드를 넣으면 보내는 방향·금액·송금 기록·매달 계획·월말 잔액·이주비 확인서·목표 환율이 그 코드에 묶여 기기 사이에 이어지고,
 // 같은 기기를 여러 사람이 써도 코드를 바꾸면 각자 기록만 보입니다. 코드가 없으면 예전처럼 이 기기에만 저장.
 (function () {
   'use strict';
   const ET = 'https://english-trainer.gundog0109.workers.dev';
-  const KEYS = ['fx.remits', 'fx.remitPlan', 'fx.faBal', 'fx.emigCap', 'fx.limitMode', 'fx.targets'];
+  const KEYS = ['fx.remits', 'fx.remitPlan', 'fx.faBal', 'fx.emigCap', 'fx.limitMode', 'fx.targets', 'fx.send'];
   const DERIVED = ['fx.limitState'];   // 화면이 계산해 두는 값(허브 알림용) — 사람 바꿀 때 같이 지움
   const CODE = 'fx.code', LTS = 'fx.localTs';
   const CODE_RE = /^[A-Za-z0-9가-힣_-]{4,24}$/;
@@ -107,7 +107,7 @@
     const p = $('#who-panel'); if (!p) return;
     const c = code();
     p.innerHTML = `<h2>👤 송금 관리 코드</h2>
-      <p class="hint">사람마다 코드를 하나씩 쓰면 송금 기록·정기 계획·월말 잔액·목표 환율이 그 코드에 따로 저장돼요. 같은 코드를 넣으면 휴대폰·PC 어디서든 이어지고, 한 기기를 여럿이 써도 코드를 바꾸면 각자 기록만 보여요. 서버(English Trainer)에는 코드 원문이 아니라 암호화한 값으로만 보관돼요.</p>
+      <p class="hint">사람마다 코드를 하나씩 쓰면 보내는 금액·송금 기록·매달 계획·월말 잔액·목표 환율이 그 코드에 따로 저장돼요. 같은 코드를 넣으면 휴대폰·PC 어디서든 이어지고, 한 기기를 여럿이 써도 코드를 바꾸면 각자 기록만 보여요. 서버(English Trainer)에는 코드 원문이 아니라 암호화한 값으로만 보관돼요.</p>
       ${c ? `<p>연결된 코드: <b class="num">${esc(mask(c))}</b> <span class="hint" id="who-st">${esc(status)}</span></p>
         <div class="who-row"><button type="button" id="who-sync">지금 동기화</button><button type="button" id="who-switch">다른 코드로 바꾸기</button><button type="button" id="who-out">로그아웃 (이 기기 기록 지움)</button></div>
         <div class="who-row" id="who-sw" hidden><input id="who-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="바꿀 코드 (4~24자)"><button type="button" id="who-go">바꾸기</button></div>`
@@ -132,7 +132,7 @@
 
   function mount() {
     const h = $('header'); if (!h || $('#who-btn')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'who-btn'; b.className = 'who-btn'; h.querySelector('h1')?.after(b) || h.appendChild(b);
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'who-btn'; b.className = 'who-btn'; const h1 = h.querySelector('h1'); if (h1) h1.after(b); else h.appendChild(b);
     const p = document.createElement('section'); p.className = 'panel who-panel'; p.id = 'who-panel'; p.hidden = true; h.after(p);
     render();
     if (code()) pull().catch((e) => setStatus('☁️ 불러오기 실패 — ' + e.message));

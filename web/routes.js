@@ -232,7 +232,10 @@
 
   let st = { amt: 100000000, H: 12, pu: null, pn: null, d: 0, tax: 33, nav: 0 };
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = { ...st, ...s }; } catch (e) { /* 저장 불가 */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 저장 불가 */ } };
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 저장 불가 */ } };
+  // 원화 금액은 맨 위 막대(send.js)와 같은 값. 여기서 바꿔도 막대가 같이 바뀐다
+  const save = () => { keep(); root.FXSend?.set({ krw: st.amt }); };
+  if (root.FXSend) st.amt = root.FXSend.get().krw;
   let R = null, K = null, N = null, FX = null, loading = false, drawn = false;
 
   const mkt = () => { const rn = FX && FX.pairs && FX.pairs.KRW && FX.pairs.KRW.last, u = FX && FX.pairs && FX.pairs.USD && FX.pairs.USD.last; return rn && u ? { rn, ru: rn / u, u, date: FX.pairs.KRW.date } : null; };
@@ -610,11 +613,13 @@
   }
 
   function cards() {
-    const mk = mkt(), cs = $('#bk-c-send'), ci = $('#bk-c-ib'); if (!mk) return;
-    if (cs) {
+    if (!R || !K || !N || !N.td) return;
+    const mk = mkt(), sends = ['#bk-c-send', '#sd-best'].map((s) => $(s)).filter(Boolean), ci = $('#bk-c-ib'); if (!mk) return;   // '송금' 탭에도 같은 한 줄
+    if (sends.length) {
       const P = params(), res = scenarios(st.amt, mk, P, opt()), S = res.S.slice().sort((a, b) => b.final - a.final), rc = remitCosts(st.amt, mk, P);
       const cheap = Object.entries(rc).sort((a, b) => b[1].nzd - a[1].nzd)[0], cn = (CONDS.find((c) => c[0] === cheap[0]) || [0, cheap[0]])[1];
-      cs.innerHTML = `${esc(won(st.amt))}${st.H ? `을 ${esc(HS.find((h) => h[0] === st.H)[1])} 둘 때` : '을 바로 쓸 때'} 가장 많이 남는 길 <b>${esc(nameOf(S[0], st.H)[0])}</b>(${sg(S[0].net)}) · 송금 비용만 가장 싼 길 <b>${esc(cn)}</b>(${pc(cheap[1].pct)})`;
+      const line = `${esc(won(st.amt))}${st.H ? `을 ${esc(HS.find((h) => h[0] === st.H)[1])} 둘 때` : '을 바로 쓸 때'} 가장 많이 남는 길 <b>${esc(nameOf(S[0], st.H)[0])}</b>(${sg(S[0].net)}) · 송금 비용만 가장 싼 길 <b>${esc(cn)}</b>(${pc(cheap[1].pct)})`;
+      sends.forEach((el) => { el.innerHTML = line; });
     }
     if (ci) {
       const I = R.ibkr, pk = parkCmp(mk, { N, I, nav: st.nav, ...tOpt(), conv: R.nz.conv, fx: I.fx }), r = pk.rows.find((x) => x.id === 'usd');
@@ -626,6 +631,7 @@
     if (!R || !K || !N || !N.td) return;
     ibView(); rtView(); cards(); drawn = true;
   }
+  root.addEventListener('fx:send', () => { const v = root.FXSend.get().krw; if (v === st.amt) return; st.amt = v; keep(); if (drawn) renderAll(); else cards(); });
   root.addEventListener('fx:tax', () => {
     if (!drawn) return;
     const a = document.activeElement, id = a && (a.id === 'rt-tax' || a.id === 'ib-tax') ? a.id : null;
@@ -639,11 +645,11 @@
     const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
     Promise.all([get('data/routes.json'), get('data/kr-banks.json'), get('data/nz-banks.json')]).then(([a, b, c]) => {
       R = a; K = b; N = c; FX = root.__FX || FX;
-      if (document.body.dataset.view === 'bank') renderAll();
-    }).catch(() => { loading = false; const t = '<p class="hint">경로 비교 자료를 불러오지 못했어요.</p>'; ['#rt-panel', '#ib-panel'].forEach((s) => { const el = $(s); if (el) el.innerHTML = t; }); });
+      if (document.body.dataset.view === 'bank') renderAll(); else cards();
+    }).catch(() => { loading = false; const t = '<p class="hint">경로 비교 자료를 불러오지 못했어요.</p>'; ['#rt-panel', '#ib-panel', '#sd-best'].forEach((s) => { const el = $(s); if (el) el.innerHTML = t; }); });
   }
-  root.addEventListener('fx:data', (e) => { FX = e.detail || root.__FX; if (drawn || document.body.dataset.view === 'bank') renderAll(); });
-  const obs = () => { if (document.body.dataset.view === 'bank') { FX = root.__FX || FX; load(); if (!drawn) renderAll(); } };
+  root.addEventListener('fx:data', (e) => { FX = e.detail || root.__FX; if (drawn || document.body.dataset.view === 'bank') renderAll(); else cards(); });
+  const obs = () => { const v = document.body.dataset.view; if (v !== 'bank' && v !== 'send') return; FX = root.__FX || FX; load(); if (v === 'bank' && !drawn) renderAll(); };
   new MutationObserver(obs).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', obs); else obs();
 })(typeof window !== 'undefined' ? window : globalThis);

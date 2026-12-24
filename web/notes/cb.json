@@ -1,32 +1,59 @@
 {
- "generated_at": "2026-12-02T16:36:23+13:00",
- "note": "공식 발표·주요 보도를 사람이 확인해 적은 값. exp 는 그 회의의 예상 변동(%p)이며 출처가 있는 것만 넣음. 출처 없는 회의는 bias(인상·동결·인하 쪽)로만 계산.",
+ "generated_at": "2026-12-24T14:00:00+13:00",
+ "note": "공식 발표·주요 보도를 확인해 출처와 함께 적은 값. 금리 숫자와 직전 결정은 web/data/cb-auto.json(자동 확인)이 더 최근이면 그쪽을 씀. guidance_at 은 그 가이던스가 나온 날(직전 결정보다 앞서면 계산에서 빠짐). exp 는 그 회의의 예상 변동(%p)이며 출처가 있는 것만 넣음. 출처 없는 회의는 bias(인상·동결·인하 쪽)로만 계산.",
  "banks": {
   "nz": {
    "name": "뉴질랜드 중앙은행 (RBNZ)",
-   "rate": 2.75,
-   "rate_label": "OCR 2.75%",
+   "rate": 3.0,
+   "rate_label": "OCR 3.00%",
    "last": {
-    "date": "2026-10-28",
-    "change": 0,
-    "text": "동결(4대3) — 시장은 3.00% 인상을 예상했음"
+    "date": "2026-12-09",
+    "change": 0.25,
+    "text": "2.75→3.00% 인상(위원 합의)"
    },
    "bias": "hike",
-   "guidance": "위원회는 추가 긴축이 필요할 가능성이 높다고 밝힘. 12월 분기 물가 4.4% 전망(연료)",
+   "guidance_at": "2026-12-09",
+   "guidance": "물가 압력이 예상대로면 추가 인상 가능성이 높지만 매 회의마다 올리지는 않는다고 밝힘. 스스로 낸 금리 전망의 끝은 3.28→3.50%로 올라감",
    "meetings": [
     {
-     "date": "2026-12-09",
-     "kind": "통화정책보고서(MPS)",
-     "exp": 0.25,
-     "exp_note": "3.00% 인상 예상 보도"
-    },
-    {
      "date": "2027-02-10",
-     "kind": "통화정책 검토"
+     "kind": "통화정책 검토",
+     "exp": 0,
+     "exp_note": "RBNZ 금리 전망은 쉬어 가는 쪽(ANZ 해석) · ANZ 자체 예상은 인상"
     },
     {
      "date": "2027-03-17",
+     "kind": "통화정책보고서(MPS)",
+     "exp": 0.25,
+     "exp_note": "RBNZ 금리 전망대로면 3월 인상이 가장 유력(ANZ 해석)"
+    },
+    {
+     "date": "2027-05-05",
+     "kind": "통화정책 검토"
+    },
+    {
+     "date": "2027-06-16",
      "kind": "통화정책보고서(MPS)"
+    },
+    {
+     "date": "2027-08-04",
+     "kind": "통화정책 검토"
+    },
+    {
+     "date": "2027-09-15",
+     "kind": "통화정책보고서(MPS)"
+    },
+    {
+     "date": "2027-10-27",
+     "kind": "통화정책 검토"
+    },
+    {
+     "date": "2027-12-08",
+     "kind": "통화정책보고서(MPS)"
+    },
+    {
+     "date": "2028-02-09",
+     "kind": "통화정책 검토"
     }
    ]
   },
@@ -40,7 +67,8 @@
     "text": "3.00→3.25% 인상(5대2)"
    },
    "bias": "hike",
-   "guidance": "추가 인상 시기 등을 판단해 나가겠다고 밝힘. 반도체 수출 호조·가계대출 증가",
+   "guidance_at": "2026-11-26",
+   "guidance": "추가 인상 시기 등을 판단해 나가겠다고 밝힘. 6개월 뒤 금리 점도표 21개 중 15개가 지금보다 높고 가운데 값은 3.50%",
    "meetings": [
     {
      "date": "2027-01-14",
@@ -57,79 +85,123 @@
     {
      "date": "2027-05-27",
      "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-07-15",
+     "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-08-26",
+     "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-10-15",
+     "kind": "통화정책방향 결정"
+    },
+    {
+     "date": "2027-11-25",
+     "kind": "통화정책방향 결정"
     }
    ]
   },
   "us": {
    "name": "미국 연준 (Fed)",
-   "rate": 3.875,
-   "rate_label": "3.75–4.00%",
+   "rate": 4.125,
+   "rate_label": "4.00–4.25%",
    "last": {
-    "date": "2026-10-28",
-    "change": 0,
-    "text": "동결"
+    "date": "2026-12-09",
+    "change": 0.25,
+    "text": "3.75–4.00→4.00–4.25% 인상(12대0)"
    },
    "bias": "hike",
-   "guidance": "12월 회의 0.25%p 인상 확률 약 99%(CME FedWatch, 11/27 기준)",
+   "guidance_at": "2026-12-09",
+   "guidance": "새 점도표의 가운데 값은 2027년 말 4.6%로 지금(가운데 4.125%)보다 약 0.5%p 높음. 2028년 말은 4.1%",
    "meetings": [
     {
-     "date": "2026-12-09",
-     "kind": "FOMC · 새 점도표",
-     "exp": 0.25,
-     "exp_note": "시장 인상 확률 약 99%"
+     "date": "2027-01-27",
+     "kind": "FOMC"
     },
     {
-     "date": "2027-01-27",
+     "date": "2027-03-17",
+     "kind": "FOMC · 새 점도표"
+    },
+    {
+     "date": "2027-04-28",
+     "kind": "FOMC"
+    },
+    {
+     "date": "2027-06-09",
+     "kind": "FOMC"
+    },
+    {
+     "date": "2027-07-28",
+     "kind": "FOMC"
+    },
+    {
+     "date": "2027-09-15",
+     "kind": "FOMC"
+    },
+    {
+     "date": "2027-11-17",
+     "kind": "FOMC"
+    },
+    {
+     "date": "2028-01-26",
      "kind": "FOMC"
     }
    ],
    "dots": {
-    "asof": "2026-09",
+    "asof": "2026-12",
     "median": {
      "2026": 4.1,
-     "2027": 4.1,
-     "2028": 3.9,
-     "longer": 3.2
+     "2027": 4.6,
+     "2028": 4.1,
+     "2029": 3.6,
+     "longer": 3.4
     }
    }
   }
  },
  "sources": [
   {
-   "title": "RBNZ holds OCR at 2.75% in surprise 4-3 vote (investingLive)",
-   "url": "https://investinglive.com/central-banks/rbnz-holds-ocr-at-2-75-in-surprise-4-3-vote-says-tighter-policy-still-likely/"
+   "title": "RBNZ: OCR 2.75→3.00% 인상 (2026-12-09)",
+   "url": "https://www.rbnz.govt.nz/news-and-events/news/2026/12/ocr-increased-by-25-basis-points-to-3-percent"
   },
   {
-   "title": "Preview of RBNZ December 2026 MPS (ActionForex)",
-   "url": "https://www.actionforex.com/contributors/fundamental-analysis/662132-preview-of-rbnz-december-2026-monetary-policy-statement-edging-closer-to-neutral/"
+   "title": "ANZ: 12월 통화정책보고서 분석 (PDF)",
+   "url": "https://www.anz.co.nz/content/dam/anzconz/documents/economics-and-market-research/2026/ANZ-RBNZ-MPS-Review-20261209.pdf"
   },
   {
-   "title": "RBNZ OCR decision dates",
+   "title": "Westpac: 12월 통화정책보고서 첫인상",
+   "url": "https://www.westpaciq.com.au/economics/2026/12/first-impressions-rbnz-december-2026-monetary-policy-statement.html"
+  },
+  {
+   "title": "RBNZ: OCR 결정일 (2028년 2월까지)",
    "url": "https://www.rbnz.govt.nz/news-and-events/how-we-release-information/ocr-decision-dates-and-financial-stability-report-dates-to-feb-2028"
   },
   {
-   "title": "Bank of Korea raises base rate to 3.25% (SBS)",
-   "url": "https://news.sbs.co.kr/english/article.do?news_id=N1008864381"
+   "title": "서울신문: 한은 기준금리 3.25%로 인상 (2026-11-26)",
+   "url": "https://www.seoul.co.kr/news/economy/finance/2026/11/26/20261126500036"
   },
   {
-   "title": "Bank of Korea 5-2 vote (Edge Consultancy)",
-   "url": "https://edgeconsultancykw.com/bok-rate-decision-november-2026/"
+   "title": "이투데이: 한은 6개월 뒤 금리 점도표",
+   "url": "https://www.etoday.co.kr/news/view/2653314"
   },
   {
-   "title": "한은, 2027년 금통위 일정 발표 (서울경제)",
-   "url": "https://www.sedaily.com/article/20107758"
+   "title": "SBS Biz: 2027년 금통위 일정",
+   "url": "https://biz.sbs.co.kr/amp/article/20000343023"
   },
   {
-   "title": "FOMC December 2026 preview (Admirals)",
-   "url": "https://admiralmarkets.com/analytics/traders-blog/fed-rate-decision-december-2026-preview"
+   "title": "연준: FOMC 성명 (2026-12-09)",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
   },
   {
-   "title": "Fed revised 2027 FOMC schedule (federalreserve.gov)",
+   "title": "연준: 12월 경제전망·점도표",
+   "url": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm"
+  },
+  {
+   "title": "연준: 2027년 FOMC 일정",
    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"
-  },
-  {
-   "title": "Fed dot plot guide (American Century)",
-   "url": "https://www.americancentury.com/insights/connecting-the-dots-fed-dot-plot-interest-rates/"
   }
  ]
 }

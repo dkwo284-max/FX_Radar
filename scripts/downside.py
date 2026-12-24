@@ -13,7 +13,7 @@ import math
 import statistics
 from datetime import date
 
-from forecast import WEIGHTS, _cal_end, cb_fresh, expected_move, f_momentum, f_position
+from forecast import WEIGHTS, _cal_end, expected_move, f_momentum, f_position, guide_gap
 
 LEVELS = [2, 4, 6, 8]                                       # 지금보다 몇 % 아래
 HZ = [("1개월", 21), ("3개월", 63), ("6개월", 126)]          # 거래일
@@ -208,8 +208,8 @@ def lean(series: list[tuple[str, float]], tables: dict | None, days: int) -> dic
 
 def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None], cb: dict | None, asof: str) -> dict:
     """spot: {"NZD": [(날짜, 원)], "USD": [(날짜, 원)]}. calib: {"NZD": calibrate(...), "USD": ...}."""
-    fresh = cb_fresh(cb, asof)
-    banks = (cb or {}).get("banks", {}) if fresh else {}
+    banks = (cb or {}).get("banks") or {}
+    ok = {b for b in banks if guide_gap(cb, b, asof) is None}
     out: dict = {"asof": asof, "levels": LEVELS, "horizons": [h for h, _ in HZ], "pairs": {}}
     for pair, (a, bk) in PAIRS.items():
         s = spot.get(pair) or []
@@ -228,8 +228,9 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
             rows = []
             for hname, days in HZ:
                 end = _cal_end(asof, days)
-                da = expected_move(banks[a], start, end)[0] if a in banks else 0.0
-                db = expected_move(banks[bk], start, end)[0] if bk in banks else 0.0
+                both = a in ok and bk in ok                   # 한쪽만 알고 금리 차를 셈하면 틀리므로 둘 다 최신일 때만
+                da = expected_move(banks[a], start, end)[0] if both else 0.0
+                db = expected_move(banks[bk], start, end)[0] if both else 0.0
                 # 추가 인상은 기간 안에 그 은행 회의가 있을 때만(회의 정보가 없으면 그대로 더함)
                 da += extra.get(a, 0.0) if has_meeting(banks.get(a), start, end) else 0.0
                 db += extra.get(bk, 0.0) if has_meeting(banks.get(bk), start, end) else 0.0
@@ -249,5 +250,5 @@ def build(spot: dict[str, list[tuple[str, float]]], calib: dict[str, dict | None
         out["pairs"][pair] = {"last": round(last, 2), "date": s[-1][0], "vol": round(100 * vol * math.sqrt(252), 1),
                               "lean": {h: leans[d] for h, d in HZ}, "hist": {k: tables[k] for k in ("from", "to", "days")} if tables else None,
                               "targets": [round(last * (1 - x / 100), 1) for x in LEVELS], "targets_up": [round(last * (1 + x / 100), 1) for x in LEVELS], "calib": cal, "damp": damp, "scenarios": scen_out}
-    out["cb_used"] = bool(banks)
+    out["cb_used"] = {"nz", "kr"} <= ok
     return out
