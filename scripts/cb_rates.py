@@ -18,6 +18,8 @@ import json
 import math
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -43,8 +45,15 @@ GUIDE_MAX = 75           # 가이던스는 다음 회의까지만 유효. 회의
 
 def get_text(url: str, timeout: int = 40, accept: str = "*/*") -> str:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
-        return r.read().decode("utf-8")
+    for wait in (6, 20, None):   # 서버 일시 오류(5xx)면 잠시 뒤 두 번 더
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
+                return r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or wait is None:
+                raise
+            time.sleep(wait)
+    raise RuntimeError("받아오기 실패")
 
 
 def parse_fred(text: str) -> list[tuple[str, float]]:

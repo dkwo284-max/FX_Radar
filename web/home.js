@@ -72,7 +72,7 @@
         ${bars.length ? `<div class="tg-b" role="img" aria-label="목표에 한 번이라도 닿을 확률: ${bars.map((q) => `${q[0]} ${pc(q[1])}`).join(', ')}">${bars.map((q) => `<div><span>${esc(q[0])} 안</span><i><em style="width:${Math.max(1, q[1]).toFixed(1)}%"></em></i><b>${pc(q[1])}</b></div>`).join('')}</div><p class="hint">한 번이라도 닿을 확률이에요(과거 흔들림 기준 추정).</p>` : ''}`;
     }
     const code = (() => { try { return !!localStorage.getItem('fx.code'); } catch (e) { return false; } })();
-    $('#tg-nt').textContent = `닿으면 My Hub '내 알림'에 떠요. ${code ? '코드가 연결돼 있어 다른 기기에서도 같은 목표를 봐요.' : "맨 위 '👤 코드 연결'을 하면 다른 기기에서도 같은 목표를 봐요."}`;
+    $('#tg-nt').textContent = code ? "닿으면 My Hub '내 알림'에 뜨고 카톡으로도 알려요. 카톡은 화~토 오후 3시 41분쯤 한 번 확인하고, 앱 주인 코드에만 가요." : "닿으면 My Hub '내 알림'에 떠요. 맨 위 '👤 코드 연결'을 하면 다른 기기에서도 같은 목표를 보고, 카톡 알림도 받을 수 있어요.";
   }
 
   // ── 다음 금리 회의 ──
