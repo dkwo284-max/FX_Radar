@@ -449,7 +449,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
       <div class="chg" id="chg"></div>
     </div>
     <ul class="hm-why" id="hm-why"></ul>
-    <div class="hm-go"><button type="button" class="pri" data-view="send">어디로, 어떻게 보낼까</button><button type="button" data-go="mid">근거 자세히</button></div>
+    <div class="hm-go"><button type="button" class="pri" data-view="send">어디로, 어떻게 보낼까</button><button type="button" data-go="mid">근거 자세히</button><button type="button" data-view="outlook">달러로 둘까</button></div>
     <p class="hint" id="hm-opp"></p>
   </section>
   <section class="panel" data-tab="today" id="tg-panel" aria-label="내 목표 환율"></section>
@@ -457,6 +457,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <h2>다음 금리 회의</h2><div id="mt-list"></div><p class="hint" id="mt-nt"></p>
   </section>
 
+  <section class="panel" data-tab="outlook" id="ug-panel" aria-label="달러로 둘까" hidden></section>
   <section class="panel" data-tab="outlook" id="fc-panel" hidden>
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
       <h2>앞으로의 방향 신호</h2>
@@ -999,7 +1000,7 @@ function render(){
 }
 document.addEventListener('click',(e)=>{const tv=e.target.closest('button[data-view]');if(tv){setView(tv.dataset.view,true);return}
   const hw=e.target.closest('[data-how]');if(hw){setHow(hw.dataset.how);try{localStorage.setItem('fx.how',how)}catch(err){};return}
-  const go=e.target.closest('[data-go]');if(go&&D){fhz=go.dataset.go;forecast();split();setView('outlook',true);return}
+  const go=e.target.closest('[data-go]');if(go&&D){fhz=go.dataset.go;forecast();split();setView('outlook',true);$('#fc-panel').scrollIntoView();return}
   if(e.target.closest('[data-fcall]')&&D){fcAll=!fcAll;forecast();return}
   const sn=e.target.closest('[data-spn]');if(sn&&D){spn=+sn.dataset.spn;split();return}
   const f=e.target.closest('[data-fhz]');if(f&&D){fhz=f.dataset.fhz;try{localStorage.setItem('fx.fhz',fhz)}catch(err){};forecast();split();chart();return}const b=e.target.closest('[data-r]');if(!b||!D)return;range=+b.dataset.r;try{localStorage.setItem('fx.range',range)}catch(err){};$('#range').querySelectorAll('button').forEach((x)=>x.setAttribute('aria-pressed',String(+x.dataset.r===range)));chart()});
@@ -1015,6 +1016,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 </script>
 <script src="sync.js"></script>
 <script src="home.js"></script>
+<script src="usdgauge.js"></script>
 <script src="limit.js"></script>
 <script src="planner.js"></script>
 <script src="remit.js"></script>
