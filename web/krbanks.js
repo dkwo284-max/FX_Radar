@@ -80,6 +80,7 @@
     return `<p class="kb-lead">₩100만을 NZD로 바꾸는 비용은 <b>${esc(best.name)}</b>이 <b>${won(best.costWon)}</b>로 가장 싸고, ${esc(worst.name)}보다 <b>${won(worst.costWon - best.costWon)}</b> 아껴요.</p>
       <div class="hint">₩100만 환전 비용(매매기준율 대비) · 오늘 기준 ${R.r.toFixed(2)}원/NZ$ (${esc(R.date)})</div>
       <div class="kb-bars">${bars}</div>
+      <p class="hint">은행마다 다른 인터넷 환전 수수료와 우대율은 <a href="https://exchange.kfb.or.kr/page/on_commission.php" target="_blank" rel="noopener">은행연합회 비교표</a>에서 직접 볼 수 있어요. 한국시간 평일 08~19시에 열리고, 해외 인터넷에서는 막힐 수 있어요. 위 막대는 이 표와 별개로 모은 값이에요.</p>
       <h3 class="kb-h">NZD 넣어두면 이자는? <span class="hint">연 금리, 세전</span></h3>
       <div class="legend"><span><i style="background:var(--kr)"></i>한국 은행 NZD 예금</span><span><i style="background:var(--nz)"></i>뉴질랜드 은행 예금(비교용)</span></div>
       <div class="kb-bars">${dep}</div>
