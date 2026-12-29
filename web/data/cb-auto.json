@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-27T23:40+00:00",
+ "updated_at": "2026-12-29T00:45+00:00",
  "banks": {
   "nz": {
    "rate": 3.0,
@@ -21,7 +21,7 @@
    "status": "official",
    "src": "한국은행 ECOS",
    "url": "https://ecos.bok.or.kr/",
-   "confirmed_to": "2026-12-25"
+   "confirmed_to": "2026-12-26"
   },
   "us": {
    "rate": 4.125,
@@ -34,7 +34,7 @@
    "status": "official",
    "src": "FRED(연준 목표범위)",
    "url": "https://fred.stlouisfed.org/series/DFEDTARU",
-   "confirmed_to": "2026-12-27"
+   "confirmed_to": "2026-12-28"
   }
  },
  "errors": {
