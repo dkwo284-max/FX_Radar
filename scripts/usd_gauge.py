@@ -1,10 +1,13 @@
-"""달러로 둘까, 원화·NZ달러로 둘까: 네 가지 요인을 한 눈금에 올린다 (AI 0회) → web/data/usd.json
+"""달러·원화·NZ달러 중 무엇으로 둘까: 둘씩 견준 게이지 3개와 종합 (AI 0회) → web/data/usd.json
 
-점수는 −100(원화·NZ달러 쪽) ~ +100(달러 쪽). 요인과 무게는 WEIGHTS 하나뿐이고, 결과를 좋게 보이려고 맞춘 값이 아니다.
-  price 50  지금 달러값이 최근 5년·10년 평균보다 비싼가 (비싸면 −, 싸면 +)
-  rate  30  미국과 그 나라의 3개월 금리 차이가 지난 10년 평균보다 넓은가 (넓으면 +)
+둘씩: KRW(원화↔달러) · NZD(NZ달러↔달러) · X(원화↔NZ달러). 점수는 −100(앞 통화 쪽) ~ +100(뒤 통화 쪽). 요인과 무게는 WEIGHTS 하나뿐이고, 결과를 좋게 보이려고 맞춘 값이 아니다.
+  price 50  뒤 통화의 값이 최근 5년·10년 평균보다 비싼가 (비싸면 −, 싸면 +)
+  rate  30  두 나라의 3개월 금리 차이가 지난 10년 평균보다 넓은가 (넓으면 +)
   stress 10 미국 금융시장 긴장(시카고 연은 NFCI). 평소보다 긴장이면 +
   war   10  전쟁·지정학 위험 지수(Caldara·Iacoviello GPR, 30일 평균, 100 = 1985~2019년 평균). 높으면 +
+
+원화↔NZ달러(X)에는 stress·war 를 넣지 않는다(XW). 큰일이 났을 때 둘 중 어느 쪽이 버티는지 과거에 뚜렷하지 않았다(events 참고).
+종합(combine): 통화마다 두 번 견준 점수의 평균. 셋을 더하면 늘 0 이라, 똑같이 셋으로 나눈 비중에서 점수/200 만큼 기울인 예시 비중의 합도 100%가 된다.
 
 위기·전쟁의 무게가 작은 까닭: 금융위기 직후 석 달은 달러가 자주 올랐지만 1년 뒤에는 반반이었고, 전쟁은 석 달 뒤에도 반반이었다(events 참고).
 과거 시험(study)은 그날 알 수 있던 값만 쓴다: 금리는 한두 달, NFCI·GPR 은 일주일 늦춰 읽는다. (NFCI 는 나중에 고쳐 발표되므로 완전히 그때 값은 아니다)
@@ -28,9 +31,10 @@ FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}&cosd=1980-01-01"
 GPR = "https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls"
 
 WEIGHTS = {"price": 50, "rate": 30, "stress": 10, "war": 10}
+XW = {**WEIGHTS, "stress": 0, "war": 0}
 EDGE = 25            # ±25 를 넘어야 한쪽을 권한다
 YEAR, QUARTER = 250, 63
-START = {"KRW": "1990-01-01", "NZD": "1985-03-04"}   # NZ달러는 1985-03-04 에 변동환율이 됐다
+START = {"KRW": "1990-01-01", "NZD": "1985-03-04", "X": "1990-01-01"}   # NZ달러는 1985-03-04 에 변동환율이 됐다
 
 # 큰 사건: fin = 금융위기, war = 전쟁. 날짜는 사건이 난 날(시장은 그 전 거래일 값과 비교)
 EVENTS = [
@@ -63,8 +67,25 @@ def f_war(gpr: float) -> float:
     return clip((gpr - 100) / 100, -0.5)
 
 
-def total(p: dict[str, float]) -> float:
-    return sum(WEIGHTS[k] * p[k] for k in WEIGHTS)
+def total(p: dict[str, float], w: dict[str, int] = WEIGHTS) -> float:
+    return sum(w[k] * p[k] for k in w)
+
+
+def combine(k: float, n: float, x: float) -> dict[str, float]:
+    """k = 원화↔달러, n = NZ달러↔달러, x = 원화↔NZ달러 점수 → 통화별 종합 점수"""
+    return {"USD": (k + n) / 2, "KRW": (-k - x) / 2, "NZD": (x - n) / 2}
+
+
+def top(c: dict[str, float]):
+    """EDGE 를 넘는 1등이 있을 때만 그 통화, 아니면 None(나눠 두기)"""
+    b = max(c, key=c.get)
+    return b if c[b] >= EDGE else None
+
+
+def tilt(c: dict[str, float]) -> dict[str, float]:
+    w = {k: max(0.0, 1 / 3 + v / 200) for k, v in c.items()}
+    t = sum(w.values())
+    return {k: v / t for k, v in w.items()}
 
 
 def zone(s: float) -> int:
@@ -141,7 +162,9 @@ def month(d: str, lag: int) -> str:
 
 class Pair:
     def __init__(self, code: str, fx: dict[str, float], us: Asof, loc: Asof, nfci: Asof, gpr: Asof):
+        # us = 뒤 통화(값이 오르내리는 쪽)의 금리, loc = 앞 통화의 금리
         self.code, self.us, self.loc, self.nfci, self.gpr = code, us, loc, nfci, gpr
+        self.w = XW if code == "X" else WEIGHTS
         self.d = sorted(k for k in fx if k >= START[code])
         self.a = [fx[k] for k in self.d]
         self.lo = [math.log(x) for x in self.a]
@@ -164,7 +187,7 @@ class Pair:
         return math.exp((self.c[i + 1] - self.c[k]) / (i - k + 1))
 
     def flip(self, i: int, rest: float) -> dict:
-        """다른 요인이 그대로일 때 어느 달러값에서 칸이 바뀌나: usd = 이 값 아래면 달러 쪽, loc = 이 값 위면 현지 통화 쪽"""
+        """다른 요인이 그대로일 때 어느 달러값에서 칸이 바뀌나: hi = 이 값 아래면 뒤 통화 쪽, lo = 이 값 위면 앞 통화 쪽"""
         ms = []
         for n in (5 * YEAR, 10 * YEAR):
             k = max(0, i - n + 1)
@@ -172,15 +195,15 @@ class Pair:
             mu = (self.c[i + 1] - self.c[k]) / m
             ms.append((mu, math.sqrt(max(1e-12, (self.q[i + 1] - self.q[k]) / m - mu * mu))))
         out = {}
-        for key, s in (("usd", EDGE), ("loc", -EDGE)):
-            f = (s - rest) / WEIGHTS["price"]
+        for key, s in (("hi", EDGE), ("lo", -EDGE)):
+            f = (s - rest) / self.w["price"]
             x = (-3 * f + sum(mu / sd for mu, sd in ms)) / sum(1 / sd for _, sd in ms)
-            out[key] = round(math.exp(x), 0 if self.code == "KRW" else 2) if abs(f) < 1 else None
+            out[key] = round(math.exp(x), 2 if self.code == "NZD" else 0) if abs(f) < 1 else None
         return out
 
     def gap(self, m: str):
         u, v = self.us.at(m), self.loc.at(m)
-        return None if u is None or v is None or m < self.loc.k[0] else u - v
+        return None if u is None or v is None or m < max(self.us.k[0], self.loc.k[0]) else u - v
 
     def parts(self, i: int):
         d = self.d[i]
@@ -196,7 +219,7 @@ class Pair:
         return p, {"z": z, "gap": g, "gap_avg": avg, "nfci": nf, "gpr": gp}
 
     def ahead(self, i: int, h: int) -> float:
-        """달러로 뒀을 때 그 통화로 둔 것보다 h 거래일 뒤 얼마나 나았나(%): 환율 + 3개월 금리 차이"""
+        """뒤 통화로 뒀을 때 앞 통화로 둔 것보다 h 거래일 뒤 얼마나 나았나(%): 환율 + 3개월 금리 차이"""
         gs = [g for g in (self.gap(month(self.d[j], 0)) for j in range(i, i + h, 21)) if g is not None]
         return math.log(self.a[i + h] / self.a[i]) * 100 + (sum(gs) / len(gs) if gs else 0) * h / YEAR
 
@@ -221,7 +244,7 @@ def study(p: Pair, rows: list) -> dict:
             z[k].append(p.ahead(i, YEAR))
         n = sum(map(len, z.values()))
         out[name] = {"n": n, **{key: ({**summary(z[k]), "share": round(100 * len(z[k]) / n), "spells": spells[k]} if z[k] else None)
-                                for key, k in (("usd", 1), ("mid", 0), ("loc", -1))}}
+                                for key, k in (("hi", 1), ("mid", 0), ("lo", -1))}}
     return out
 
 
@@ -237,6 +260,7 @@ def events(pairs: dict[str, Pair]) -> list[dict]:
         # 1997-12-16 전의 원화는 정부가 폭을 묶어 둔 환율이라 1990년 사건은 원화 집계에서 뺀다
         if d < "1997":
             row.pop("KRW", None)
+            row.pop("X", None)
         out.append(row)
     return out
 
@@ -252,10 +276,52 @@ def ev_stats(ev: list[dict], code: str) -> dict:
     return out
 
 
+def overall(pairs: dict[str, Pair]) -> dict:
+    K, N, X = pairs["KRW"], pairs["NZD"], pairs["X"]
+
+    def at(d: str):
+        j = [bisect.bisect_right(p.d, d) - 1 for p in (K, N, X)]
+        x = [p.parts(i) if i >= 0 else None for p, i in zip((K, N, X), j)]
+        return (j, combine(*(total(q[0], p.w) for q, p in zip(x, (K, N, X))))) if all(x) else None
+
+    out = {}
+    got = [(X.d[i], at(X.d[i])) for i in range(0, len(X.d), 5)]
+    got = [(d, *g) for d, g in got if g]
+    for name, lo, hi in (("all", "0", "9"), ("a", "0", "2005"), ("b", "2005", "2015"), ("c", "2015", "9")):
+        z, spells, last, tl = {}, {}, {}, []
+        for n, (d, j, c) in enumerate(got):
+            if not lo <= d < hi or j[0] + YEAR >= len(K.d) or j[1] + YEAR >= len(N.d):
+                continue
+            r = {"USD": 0.0, "KRW": -K.ahead(j[0], YEAR), "NZD": -N.ahead(j[1], YEAR)}   # 달러에 견준 1년 성적
+            eq, t = sum(r.values()) / 3, top(c) or "MIX"
+            w = tilt(c)
+            tl.append(sum(w[k] * r[k] for k in r) - eq)
+            if n - last.get(t, -99) > 25:
+                spells[t] = spells.get(t, 0) + 1
+            last[t] = n
+            z.setdefault(t, []).append(((r[t] - eq) if t != "MIX" else 0.0, max(r, key=r.get) == t))
+        n = sum(map(len, z.values()))
+        out[name] = {"n": n, "tilt": summary(tl), **{t: {**summary([g for g, _ in v]), "first": round(100 * sum(f for _, f in v) / len(v)),
+                     "share": round(100 * len(v) / n), "spells": spells[t]} for t, v in z.items()}}
+    # 시기 띠: 수요일마다 1등 통화 한 글자(U·K·N, 나눠 두기는 -)
+    w = date.fromisoformat(got[0][0])
+    w += timedelta((2 - w.weekday()) % 7)
+    w0, wk = w, ""
+    while w <= date.fromisoformat(X.d[-1]):
+        g = at(w.isoformat())
+        t = top(g[1]) if g else None
+        wk += t[0] if t else "-"
+        w += timedelta(7)
+    c = at(X.d[-1])[1]
+    return {"score": {k: round(v) for k, v in c.items()}, "top": top(c), "study": out, "wk": {"d0": w0.isoformat(), "t": wk}}
+
+
 def build(usdkrw: dict, usdnzd: dict, rates: dict[str, dict], nfci: dict, gpr: dict) -> dict:
     A = {k: Asof(v) for k, v in {**rates, "nfci": nfci, "gpr": gpr}.items()}
     pairs = {"KRW": Pair("KRW", usdkrw, A["us"], A["kr"], A["nfci"], A["gpr"]),
              "NZD": Pair("NZD", usdnzd, A["us"], A["nz"], A["nfci"], A["gpr"])}
+    cross = {d: usdkrw[d] / usdnzd[d] for d in usdkrw if d in usdnzd}   # 1NZ달러의 원화 값
+    pairs["X"] = Pair("X", cross, A["nz"], A["kr"], A["nfci"], A["gpr"])
     ev, out = events(pairs), {}
     for c, p in pairs.items():
         i = len(p.d) - 1
@@ -263,7 +329,7 @@ def build(usdkrw: dict, usdnzd: dict, rates: dict[str, dict], nfci: dict, gpr: d
         if not got:
             raise ValueError(f"{c}: 요인이 비었다")
         prt, raw = got
-        rows = [(j, total(x[0])) for j in range(0, len(p.d), 5) for x in [p.parts(j)] if x]
+        rows = [(j, total(x[0], p.w)) for j in range(0, len(p.d), 5) for x in [p.parts(j)] if x]
         # 그래프: 수요일마다 한 점(그날까지의 마지막 값)
         w = date.fromisoformat(p.d[rows[0][0]])
         w += timedelta((2 - w.weekday()) % 7)
@@ -271,17 +337,17 @@ def build(usdkrw: dict, usdnzd: dict, rates: dict[str, dict], nfci: dict, gpr: d
         while w <= end:
             j = bisect.bisect_right(p.d, w.isoformat()) - 1
             x = p.parts(j)
-            r.append(round(p.a[j], 1 if c == "KRW" else 3))
-            s.append(round(total(x[0])) if x else None)
+            r.append(round(p.a[j], 3 if c == "NZD" else 1))
+            s.append(round(total(x[0], p.w)) if x else None)
             w += timedelta(7)
         out[c] = {
-            "last": round(p.a[i], 2 if c == "KRW" else 4), "date": p.d[i], "score": round(total(prt)),
-            "avg5": round(p.avg(i, 5 * YEAR), 1 if c == "KRW" else 3), "avg10": round(p.avg(i, 10 * YEAR), 1 if c == "KRW" else 3),
-            "parts": {k: round(WEIGHTS[k] * prt[k], 1) for k in WEIGHTS}, "raw": {k: round(v, 2) for k, v in raw.items()},
-            "flip": p.flip(i, total({**prt, "price": 0})),
+            "last": round(p.a[i], 4 if c == "NZD" else 2), "date": p.d[i], "score": round(total(prt, p.w)),
+            "avg5": round(p.avg(i, 5 * YEAR), 3 if c == "NZD" else 1), "avg10": round(p.avg(i, 10 * YEAR), 3 if c == "NZD" else 1),
+            "parts": {k: round(p.w[k] * prt[k], 1) for k in p.w if p.w[k]}, "raw": {k: round(v, 2) for k, v in raw.items()},
+            "flip": p.flip(i, total({**prt, "price": 0}, p.w)),
             "study": study(p, rows), "ev": ev_stats(ev, c), "wk": {"d0": w0.isoformat(), "r": r, "s": s},
         }
-    return {"weights": WEIGHTS, "edge": EDGE, "pairs": out, "events": ev,
+    return {"weights": WEIGHTS, "edge": EDGE, "pairs": out, "all": overall(pairs), "events": ev,
             "asof": {"rate": A["us"].k[-1][:7], "nfci": A["nfci"].k[-1], "gpr": A["gpr"].k[-1]}}
 
 
@@ -300,7 +366,7 @@ def main() -> int:
         return 0
     out = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"), **out}
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf-8")
-    print({c: p["score"] for c, p in out["pairs"].items()}, OUT.stat().st_size, "bytes")
+    print({c: p["score"] for c, p in out["pairs"].items()}, out["all"]["score"], OUT.stat().st_size, "bytes")
     return 0
 
 

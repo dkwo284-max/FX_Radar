@@ -56,9 +56,9 @@ def test_flip_price_lands_on_the_edge():
     f = p.flip(2500, 0)
     ln = lambda n: (sum(p.lo[max(0, 2501 - n):2501]) / min(n, 2501))  # noqa: E731
     sd = lambda n: math.sqrt(sum((x - ln(n)) ** 2 for x in p.lo[max(0, 2501 - n):2501]) / min(n, 2501))  # noqa: E731
-    z = sum((math.log(f["usd"]) - ln(n)) / sd(n) for n in (1250, 2500)) / 2
+    z = sum((math.log(f["hi"]) - ln(n)) / sd(n) for n in (1250, 2500)) / 2
     assert abs(50 * g.f_price(z) - 25) < 0.5
-    assert f["usd"] < f["loc"]
+    assert f["hi"] < f["lo"]
 
 
 def test_ahead_adds_interest():
@@ -72,3 +72,15 @@ def test_csv_and_ecb_join():
     k, z = {"2026-01-02": 1400.0}, {"2026-01-02": 1.8}
     g.add_ecb(k, z, {"series": {"d": ["2026-01-02", "2026-01-05"], "KRW": [1, 720], "USD": [1, 0.5]}})
     assert k == {"2026-01-02": 1400.0, "2026-01-05": 1440.0} and z["2026-01-05"] == 2
+
+
+def test_combine_is_balanced():
+    c = g.combine(4, -33, 42)
+    assert c == {"USD": -14.5, "KRW": -23, "NZD": 37.5} and abs(sum(c.values())) < 1e-9
+    assert g.top(c) == "NZD" and g.top(g.combine(10, 10, 0)) is None
+    t = g.tilt(c)
+    assert abs(sum(t.values()) - 1) < 1e-9 and t["NZD"] > t["USD"] > t["KRW"]
+
+
+def test_won_vs_nzd_ignores_stress_and_war():
+    assert g.total({"price": 1, "rate": 1, "stress": 1, "war": 1}, g.XW) == 80
