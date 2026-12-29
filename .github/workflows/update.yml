@@ -53,7 +53,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python scripts/fx.py
-      - name: Build usd.json (달러 게이지: FRED·지정학 위험 지수, 못 받으면 옛 값 유지)
+      - name: Build usd.json (달러 게이지 · FRED와 지정학 위험 지수, 못 받으면 옛 값 유지)
         continue-on-error: true
         run: python scripts/usd_gauge.py
       - name: Build kr-quotes.json (한국 주식 종가·환율 → 배당 대시보드용, 실패해도 환율 갱신은 계속)
