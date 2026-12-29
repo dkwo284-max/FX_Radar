@@ -1,13 +1,14 @@
-"""달러·원화·NZ달러 중 무엇으로 둘까: 둘씩 견준 게이지 3개와 종합 (AI 0회) → web/data/usd.json
+"""원화·NZ달러·호주달러·달러 중 무엇으로 둘까: 둘씩 견준 게이지 6개와 종합 (AI 0회) → web/data/usd.json
 
-둘씩: KRW(원화↔달러) · NZD(NZ달러↔달러) · X(원화↔NZ달러). 점수는 −100(앞 통화 쪽) ~ +100(뒤 통화 쪽). 요인과 무게는 WEIGHTS 하나뿐이고, 결과를 좋게 보이려고 맞춘 값이 아니다.
+둘씩(PAIRS): 이름은 '앞_뒤'(예: KRW_NZD). 점수는 −100(앞 통화 쪽) ~ +100(뒤 통화 쪽), 환율은 뒤 통화 1단위의 앞 통화 값.
+요인과 무게는 WEIGHTS 하나뿐이고, 결과를 좋게 보이려고 맞춘 값이 아니다.
   price 50  뒤 통화의 값이 최근 5년·10년 평균보다 비싼가 (비싸면 −, 싸면 +)
   rate  30  두 나라의 3개월 금리 차이가 지난 10년 평균보다 넓은가 (넓으면 +)
   stress 10 미국 금융시장 긴장(시카고 연은 NFCI). 평소보다 긴장이면 +
   war   10  전쟁·지정학 위험 지수(Caldara·Iacoviello GPR, 30일 평균, 100 = 1985~2019년 평균). 높으면 +
 
-원화↔NZ달러(X)에는 stress·war 를 넣지 않는다(XW). 큰일이 났을 때 둘 중 어느 쪽이 버티는지 과거에 뚜렷하지 않았다(events 참고).
-종합(combine): 통화마다 두 번 견준 점수의 평균. 셋을 더하면 늘 0 이라, 똑같이 셋으로 나눈 비중에서 점수/200 만큼 기울인 예시 비중의 합도 100%가 된다.
+달러가 끼지 않은 짝에는 stress·war 를 넣지 않는다(XW). 견줄 사건이 짝마다 7~8번뿐이다(events 참고).
+종합(combine): 통화마다 나머지 셋과 견준 점수의 평균. 넷을 더하면 늘 0 이라, 똑같이 나눈 비중에서 점수/200 만큼 기울인 예시 비중의 합도 100%가 된다.
 
 위기·전쟁의 무게가 작은 까닭: 금융위기 직후 석 달은 달러가 자주 올랐지만 1년 뒤에는 반반이었고, 전쟁은 석 달 뒤에도 반반이었다(events 참고).
 과거 시험(study)은 그날 알 수 있던 값만 쓴다: 금리는 한두 달, NFCI·GPR 은 일주일 늦춰 읽는다. (NFCI 는 나중에 고쳐 발표되므로 완전히 그때 값은 아니다)
@@ -34,7 +35,11 @@ WEIGHTS = {"price": 50, "rate": 30, "stress": 10, "war": 10}
 XW = {**WEIGHTS, "stress": 0, "war": 0}
 EDGE = 25            # ±25 를 넘어야 한쪽을 권한다
 YEAR, QUARTER = 250, 63
-START = {"KRW": "1990-01-01", "NZD": "1985-03-04", "X": "1990-01-01"}   # NZ달러는 1985-03-04 에 변동환율이 됐다
+CUR = ("KRW", "NZD", "AUD", "USD")
+PAIRS = [(a, b) for i, a in enumerate(CUR) for b in CUR[i + 1:]]
+# 변동환율이 된 때: 호주달러 1983-12-12, NZ달러 1985-03-04. 원화는 1990년부터(1997-12-16 전에는 폭을 묶어 둠)
+START = {"KRW": "1990-01-01", "NZD": "1985-03-04", "AUD": "1983-12-12", "USD": "1980-01-01"}
+DP = {"KRW": 1, "NZD": 3, "AUD": 3}      # 앞 통화로 적는 값의 자릿수
 
 # 큰 사건: fin = 금융위기, war = 전쟁. 날짜는 사건이 난 날(시장은 그 전 거래일 값과 비교)
 EVENTS = [
@@ -71,9 +76,14 @@ def total(p: dict[str, float], w: dict[str, int] = WEIGHTS) -> float:
     return sum(w[k] * p[k] for k in w)
 
 
-def combine(k: float, n: float, x: float) -> dict[str, float]:
-    """k = 원화↔달러, n = NZ달러↔달러, x = 원화↔NZ달러 점수 → 통화별 종합 점수"""
-    return {"USD": (k + n) / 2, "KRW": (-k - x) / 2, "NZD": (x - n) / 2}
+def combine(sc: dict[str, float]) -> dict[str, float]:
+    """{'KRW_NZD': 점수, …} → 통화별 종합 점수(나머지와 견준 점수의 평균)"""
+    out = dict.fromkeys(CUR, 0.0)
+    for k, v in sc.items():
+        a, b = k.split("_")
+        out[a] -= v / (len(CUR) - 1)
+        out[b] += v / (len(CUR) - 1)
+    return out
 
 
 def top(c: dict[str, float]):
@@ -83,7 +93,7 @@ def top(c: dict[str, float]):
 
 
 def tilt(c: dict[str, float]) -> dict[str, float]:
-    w = {k: max(0.0, 1 / 3 + v / 200) for k, v in c.items()}
+    w = {k: max(0.0, 1 / len(CUR) + v / 200) for k, v in c.items()}
     t = sum(w.values())
     return {k: v / t for k, v in w.items()}
 
@@ -120,16 +130,15 @@ def parse_gpr(raw: bytes) -> dict[str, float]:
     return out
 
 
-def add_ecb(usdkrw: dict, usdnzd: dict, fx: dict) -> None:
-    """FRED(미 연준 H.10)는 며칠 늦어, 그 뒤 날짜는 이 앱의 ECB 환율로 잇는다."""
+def add_ecb(usd: dict[str, dict], fx: dict) -> None:
+    """usd[통화] = {날짜: 1달러의 값}. FRED(미 연준 H.10)는 며칠 늦어, 그 뒤 날짜는 이 앱의 ECB 환율로 잇는다."""
     s = fx.get("series") or {}
-    k0, z0 = max(usdkrw), max(usdnzd)
-    for d, krw, usd in zip(s.get("d", []), s.get("KRW", []), s.get("USD", [])):
-        if krw and usd:
-            if d > k0:
-                usdkrw[d] = krw / usd
-            if d > z0:
-                usdnzd[d] = 1 / usd
+    last = {c: max(v) for c, v in usd.items()}
+    for i, (d, u) in enumerate(zip(s.get("d", []), s.get("USD", []))):
+        for c in usd:
+            per_nzd = 1 if c == "NZD" else (s.get(c) or [None] * (i + 1))[i]
+            if u and per_nzd and d > last[c]:
+                usd[c][d] = per_nzd / u
 
 
 # ── 계산 ──
@@ -164,8 +173,9 @@ class Pair:
     def __init__(self, code: str, fx: dict[str, float], us: Asof, loc: Asof, nfci: Asof, gpr: Asof):
         # us = 뒤 통화(값이 오르내리는 쪽)의 금리, loc = 앞 통화의 금리
         self.code, self.us, self.loc, self.nfci, self.gpr = code, us, loc, nfci, gpr
-        self.w = XW if code == "X" else WEIGHTS
-        self.d = sorted(k for k in fx if k >= START[code])
+        self.w = WEIGHTS if code.endswith("USD") else XW
+        self.memo = {}
+        self.d = sorted(k for k in fx if k >= max(START[c] for c in code.split("_")))
         self.a = [fx[k] for k in self.d]
         self.lo = [math.log(x) for x in self.a]
         self.c, self.q = [0.0], [0.0]
@@ -198,7 +208,7 @@ class Pair:
         for key, s in (("hi", EDGE), ("lo", -EDGE)):
             f = (s - rest) / self.w["price"]
             x = (-3 * f + sum(mu / sd for mu, sd in ms)) / sum(1 / sd for _, sd in ms)
-            out[key] = round(math.exp(x), 2 if self.code == "NZD" else 0) if abs(f) < 1 else None
+            out[key] = round(math.exp(x), max(0, DP[self.code[:3]] - 1)) if abs(f) < 1 else None
         return out
 
     def gap(self, m: str):
@@ -206,6 +216,11 @@ class Pair:
         return None if u is None or v is None or m < max(self.us.k[0], self.loc.k[0]) else u - v
 
     def parts(self, i: int):
+        if i not in self.memo:
+            self.memo[i] = self._parts(i)
+        return self.memo[i]
+
+    def _parts(self, i: int):
         d = self.d[i]
         z5, z10 = self.z(i, 5 * YEAR), self.z(i, 10 * YEAR)
         lag = 1 if int(d[8:]) >= 20 else 2
@@ -259,8 +274,7 @@ def events(pairs: dict[str, Pair]) -> list[dict]:
             row[c] = [round((p.a[i + h] / p.a[i] - 1) * 100, 1) if i + h < len(p.a) else None for h in (21, QUARTER, 125, YEAR)]
         # 1997-12-16 전의 원화는 정부가 폭을 묶어 둔 환율이라 1990년 사건은 원화 집계에서 뺀다
         if d < "1997":
-            row.pop("KRW", None)
-            row.pop("X", None)
+            row = {k: v for k, v in row.items() if not k.startswith("KRW")}
         out.append(row)
     return out
 
@@ -277,23 +291,23 @@ def ev_stats(ev: list[dict], code: str) -> dict:
 
 
 def overall(pairs: dict[str, Pair]) -> dict:
-    K, N, X = pairs["KRW"], pairs["NZD"], pairs["X"]
+    base = pairs["KRW_USD"]
 
     def at(d: str):
-        j = [bisect.bisect_right(p.d, d) - 1 for p in (K, N, X)]
-        x = [p.parts(i) if i >= 0 else None for p, i in zip((K, N, X), j)]
-        return (j, combine(*(total(q[0], p.w) for q, p in zip(x, (K, N, X))))) if all(x) else None
+        j = {k: bisect.bisect_right(p.d, d) - 1 for k, p in pairs.items()}
+        x = {k: pairs[k].parts(i) if i >= 0 else None for k, i in j.items()}
+        return (j, combine({k: total(x[k][0], pairs[k].w) for k in x})) if all(x.values()) else None
 
     out = {}
-    got = [(X.d[i], at(X.d[i])) for i in range(0, len(X.d), 5)]
+    got = [(base.d[i], at(base.d[i])) for i in range(0, len(base.d), 5)]
     got = [(d, *g) for d, g in got if g]
     for name, lo, hi in (("all", "0", "9"), ("a", "0", "2005"), ("b", "2005", "2015"), ("c", "2015", "9")):
         z, spells, last, tl = {}, {}, {}, []
         for n, (d, j, c) in enumerate(got):
-            if not lo <= d < hi or j[0] + YEAR >= len(K.d) or j[1] + YEAR >= len(N.d):
+            if not lo <= d < hi or any(j[f"{c}_USD"] + YEAR >= len(pairs[f"{c}_USD"].d) for c in CUR[:-1]):
                 continue
-            r = {"USD": 0.0, "KRW": -K.ahead(j[0], YEAR), "NZD": -N.ahead(j[1], YEAR)}   # 달러에 견준 1년 성적
-            eq, t = sum(r.values()) / 3, top(c) or "MIX"
+            r = {"USD": 0.0, **{c: -pairs[f"{c}_USD"].ahead(j[f"{c}_USD"], YEAR) for c in CUR[:-1]}}   # 달러에 견준 1년 성적
+            eq, t = sum(r.values()) / len(r), top(c) or "MIX"
             w = tilt(c)
             tl.append(sum(w[k] * r[k] for k in r) - eq)
             if n - last.get(t, -99) > 25:
@@ -303,28 +317,28 @@ def overall(pairs: dict[str, Pair]) -> dict:
         n = sum(map(len, z.values()))
         out[name] = {"n": n, "tilt": summary(tl), **{t: {**summary([g for g, _ in v]), "first": round(100 * sum(f for _, f in v) / len(v)),
                      "share": round(100 * len(v) / n), "spells": spells[t]} for t, v in z.items()}}
-    # 시기 띠: 수요일마다 1등 통화 한 글자(U·K·N, 나눠 두기는 -)
+    # 시기 띠: 수요일마다 1등 통화 한 글자(U·K·N·A, 나눠 두기는 -)
     w = date.fromisoformat(got[0][0])
     w += timedelta((2 - w.weekday()) % 7)
     w0, wk = w, ""
-    while w <= date.fromisoformat(X.d[-1]):
+    while w <= date.fromisoformat(base.d[-1]):
         g = at(w.isoformat())
         t = top(g[1]) if g else None
         wk += t[0] if t else "-"
         w += timedelta(7)
-    c = at(X.d[-1])[1]
+    c = at(base.d[-1])[1]
     return {"score": {k: round(v) for k, v in c.items()}, "top": top(c), "study": out, "wk": {"d0": w0.isoformat(), "t": wk}}
 
 
-def build(usdkrw: dict, usdnzd: dict, rates: dict[str, dict], nfci: dict, gpr: dict) -> dict:
+def build(usd: dict[str, dict], rates: dict[str, dict], nfci: dict, gpr: dict) -> dict:
     A = {k: Asof(v) for k, v in {**rates, "nfci": nfci, "gpr": gpr}.items()}
-    pairs = {"KRW": Pair("KRW", usdkrw, A["us"], A["kr"], A["nfci"], A["gpr"]),
-             "NZD": Pair("NZD", usdnzd, A["us"], A["nz"], A["nfci"], A["gpr"])}
-    cross = {d: usdkrw[d] / usdnzd[d] for d in usdkrw if d in usdnzd}   # 1NZ달러의 원화 값
-    pairs["X"] = Pair("X", cross, A["nz"], A["kr"], A["nfci"], A["gpr"])
+    pairs = {}
+    for a, b in PAIRS:
+        fx = usd[a] if b == "USD" else {d: v / usd[b][d] for d, v in usd[a].items() if d in usd[b]}
+        pairs[f"{a}_{b}"] = Pair(f"{a}_{b}", fx, A[b], A[a], A["nfci"], A["gpr"])
     ev, out = events(pairs), {}
     for c, p in pairs.items():
-        i = len(p.d) - 1
+        i, dp = len(p.d) - 1, DP[c[:3]]
         got = p.parts(i)
         if not got:
             raise ValueError(f"{c}: 요인이 비었다")
@@ -337,30 +351,31 @@ def build(usdkrw: dict, usdnzd: dict, rates: dict[str, dict], nfci: dict, gpr: d
         while w <= end:
             j = bisect.bisect_right(p.d, w.isoformat()) - 1
             x = p.parts(j)
-            r.append(round(p.a[j], 3 if c == "NZD" else 1))
+            r.append(round(p.a[j], dp))
             s.append(round(total(x[0], p.w)) if x else None)
             w += timedelta(7)
         out[c] = {
-            "last": round(p.a[i], 4 if c == "NZD" else 2), "date": p.d[i], "score": round(total(prt, p.w)),
-            "avg5": round(p.avg(i, 5 * YEAR), 3 if c == "NZD" else 1), "avg10": round(p.avg(i, 10 * YEAR), 3 if c == "NZD" else 1),
+            "last": round(p.a[i], dp + 1), "date": p.d[i], "score": round(total(prt, p.w)),
+            "avg5": round(p.avg(i, 5 * YEAR), dp), "avg10": round(p.avg(i, 10 * YEAR), dp),
             "parts": {k: round(p.w[k] * prt[k], 1) for k in p.w if p.w[k]}, "raw": {k: round(v, 2) for k, v in raw.items()},
             "flip": p.flip(i, total({**prt, "price": 0}, p.w)),
             "study": study(p, rows), "ev": ev_stats(ev, c), "wk": {"d0": w0.isoformat(), "r": r, "s": s},
         }
     return {"weights": WEIGHTS, "edge": EDGE, "pairs": out, "all": overall(pairs), "events": ev,
-            "asof": {"rate": A["us"].k[-1][:7], "nfci": A["nfci"].k[-1], "gpr": A["gpr"].k[-1]}}
+            "asof": {"rate": min(A[c].k[-1] for c in CUR)[:7], "nfci": A["nfci"].k[-1], "gpr": A["gpr"].k[-1]}}
 
 
 def main() -> int:
     try:
-        ids = {"krw": "DEXKOUS", "nzd": "DEXUSNZ", "us": "IR3TIB01USM156N", "kr": "IR3TIB01KRM156N", "nz": "IR3TIB01NZM156N", "nfci": "NFCI"}
+        ids = {"KRW": "DEXKOUS", "NZD": "DEXUSNZ", "AUD": "DEXUSAL", "nfci": "NFCI", **{f"r{c}": f"IR3TIB01{n}M156N" for c, n in zip(CUR, ("KR", "NZ", "AU", "US"))}}
         s = {k: parse_csv(get(FRED.format(v)).decode()) for k, v in ids.items()}
         gpr = parse_gpr(get(GPR, 120))
         if any(len(v) < 300 for v in s.values()) or len(gpr) < 9000:
             raise ValueError("받은 자료가 너무 짧다")
-        usdnzd = {d: 1 / v for d, v in s["nzd"].items()}
-        add_ecb(s["krw"], usdnzd, json.loads(FX.read_text("utf-8")))
-        out = build(s["krw"], usdnzd, {k: s[k] for k in ("us", "kr", "nz")}, s["nfci"], gpr)
+        # 연준은 NZ달러·호주달러를 '1단위의 달러 값'으로 적어 뒤집는다
+        usd = {"KRW": s["KRW"], **{c: {d: 1 / v for d, v in s[c].items()} for c in ("NZD", "AUD")}}
+        add_ecb(usd, json.loads(FX.read_text("utf-8")))
+        out = build(usd, {c: s[f"r{c}"] for c in CUR}, s["nfci"], gpr)
     except Exception as e:  # noqa: BLE001 — 하루 못 받아도 옛 값(날짜 표시)으로 버틴다
         print(f"::warning::usd.json 을 갱신하지 못함: {type(e).__name__}: {e}")
         return 0

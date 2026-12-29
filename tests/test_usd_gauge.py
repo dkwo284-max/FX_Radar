@@ -24,7 +24,7 @@ def data(n=12 * 366, bump=None):
 
 def pair(**kw):
     fx, gpr, nf, m = data(**kw)
-    return g.Pair("KRW", fx, g.Asof(m), g.Asof({k: 3.0 for k in m}), g.Asof(nf), g.Asof(gpr))
+    return g.Pair("KRW_USD", fx, g.Asof(m), g.Asof({k: 3.0 for k in m}), g.Asof(nf), g.Asof(gpr))
 
 
 def test_direction_of_each_factor():
@@ -69,18 +69,20 @@ def test_ahead_adds_interest():
 
 def test_csv_and_ecb_join():
     assert g.parse_csv("d,v\n2026-01-01,.\n2026-01-02,1400\n") == {"2026-01-02": 1400.0}
-    k, z = {"2026-01-02": 1400.0}, {"2026-01-02": 1.8}
-    g.add_ecb(k, z, {"series": {"d": ["2026-01-02", "2026-01-05"], "KRW": [1, 720], "USD": [1, 0.5]}})
-    assert k == {"2026-01-02": 1400.0, "2026-01-05": 1440.0} and z["2026-01-05"] == 2
+    u = {"KRW": {"2026-01-02": 1400.0}, "NZD": {"2026-01-02": 1.8}, "AUD": {"2026-01-02": 1.5}}
+    g.add_ecb(u, {"series": {"d": ["2026-01-02", "2026-01-05"], "KRW": [1, 720], "USD": [1, 0.5], "AUD": [1, 0.8]}})
+    assert u["KRW"] == {"2026-01-02": 1400.0, "2026-01-05": 1440.0} and u["NZD"]["2026-01-05"] == 2 and u["AUD"]["2026-01-05"] == 1.6
 
 
 def test_combine_is_balanced():
-    c = g.combine(4, -33, 42)
-    assert c == {"USD": -14.5, "KRW": -23, "NZD": 37.5} and abs(sum(c.values())) < 1e-9
-    assert g.top(c) == "NZD" and g.top(g.combine(10, 10, 0)) is None
+    assert len(g.PAIRS) == 6
+    c = g.combine({"KRW_NZD": 30, "KRW_AUD": 0, "KRW_USD": 6, "NZD_AUD": -30, "NZD_USD": -30, "AUD_USD": 0})
+    assert c["NZD"] == 30 and c["KRW"] == -12 and abs(sum(c.values())) < 1e-9
+    assert g.top(c) == "NZD" and g.top(g.combine({"KRW_USD": 10})) is None
     t = g.tilt(c)
-    assert abs(sum(t.values()) - 1) < 1e-9 and t["NZD"] > t["USD"] > t["KRW"]
+    assert abs(sum(t.values()) - 1) < 1e-9 and t["NZD"] == max(t.values())
 
 
-def test_won_vs_nzd_ignores_stress_and_war():
+def test_pairs_without_usd_ignore_stress_and_war():
+    assert pair().w is g.WEIGHTS
     assert g.total({"price": 1, "rate": 1, "stress": 1, "war": 1}, g.XW) == 80
