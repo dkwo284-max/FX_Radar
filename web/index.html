@@ -236,6 +236,7 @@ html,body{max-width:100%;overflow-x:clip}
 .qt .dot.best{background:var(--accent)} .qt .dot.mine{background:var(--surface);border:2px solid var(--ink)}
 .qr .gp{font-size:12.5px;text-align:right;white-space:nowrap;line-height:1.3}
 .qr .gp b{font-family:var(--mono);font-weight:500}
+.q-t td,.q-t th{padding-inline:3px}.q-t td:first-child{white-space:normal;overflow-wrap:normal}.q-t{width:100%;min-width:0}
 .qr .sub{grid-column:1/-1;font-size:12px;color:var(--muted)}
 .spv{display:grid;gap:8px}
 .spr{display:grid;grid-template-columns:96px minmax(0,1fr) 58px;gap:4px 10px;align-items:center;font-size:13px}
@@ -255,6 +256,7 @@ html,body{max-width:100%;overflow-x:clip}
 .lm-ok{list-style:'✓ ';}.lm-ok li::marker{color:var(--good)}.lm-q{font-size:13px;display:block;margin-top:6px}
 .lm-faq{display:flex;flex-direction:column;gap:6px}.lm-faq>b{font-size:14px}.lm-faq details{border:1px solid var(--line);border-radius:10px;padding:2px 12px}.lm-faq summary{cursor:pointer;font-size:13.5px;font-weight:500;min-height:40px;display:flex;align-items:center}.lm-faq p{font-size:13.5px;margin:4px 0 6px}.lm-faq ul{margin:0 0 10px;padding-left:18px;display:grid;gap:4px;font-size:13px}
 .kb-bars{display:grid;gap:10px}
+.kb-refs{list-style:none;padding:0;margin:0;display:grid;gap:10px}.kb-refs li{display:grid;gap:1px;font-size:14px}.kb-refs a{justify-self:start;min-height:28px;align-content:center;font-weight:600}.kb-refs small{color:var(--muted)}
 .kb-row{display:grid;grid-template-columns:minmax(110px,32%) minmax(0,1fr) auto;gap:2px 10px;align-items:center}
 .kb-nm{display:flex;flex-direction:column;line-height:1.3;font-size:13.5px;min-width:0}.kb-nm b{font-weight:500}.kb-nm small{font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .kb-row.best .kb-nm b{font-weight:700}
@@ -553,7 +555,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     </div>
     <p class="hint kb-fresh"></p>
     <div class="kb-body"><p class="hint">불러오는 중…</p></div>
-    <p class="hint">확인 표시: ✓ 공식 페이지 · ◐ 기사·2차 자료 · ? 값이나 NZD 지원을 앱에서 확인 필요. 실제 환율·우대율은 거래 시점 은행 앱 고시가 기준이에요.</p>
+    <p class="hint">확인 표시: ✓ 공식 페이지 · ◑ 공식 안내를 검색으로 확인 · ◐ 기사·2차 자료 · ? 값이나 NZD 지원을 앱에서 확인 필요. 실제 환율·우대율은 거래 시점 은행 앱 고시가 기준이에요.</p>
     <details class="kb-src kb-chg" hidden></details>
     <details class="kb-src"></details>
   </section>
@@ -932,7 +934,7 @@ function calc(){
   if(!le.hidden)le.innerHTML=amt<=L.remKRW?`증빙 없이 보낼 수 있는 한도 안이에요 (${L.mode==='calendar'?'올해':'최근 12개월 기준'} 남은 한도 US$${Math.round(L.rem).toLocaleString('en-US')}).`:`<b class="down">증빙 없는 송금 한도를 넘어요.</b> 남은 한도는 ${esc(FXSend.wonS(L.remKRW))}(US$${Math.round(L.rem).toLocaleString('en-US')})이라, 나머지는 해외이주비·유학비처럼 증빙이 있는 송금으로 보내야 해요.`;
   quotes();
 }
-// 업체 견적 비교(점 그래프): 수집한 견적(NZ$ 기준 금액)을 계산기 금액에 맞춰 환산해 받는 원화 순으로 — 받는 금액 ≈ (금액 − 업체 고정 수수료) × 업체 적용 환율
+// 업체 견적 비교(점 그래프): 금액 구간별 견적으로 넣은 금액의 총비용을 어림해 받는 원화 순으로 (quotes.js)
 // 가로축은 최저~최고 사이만 보여 차이를 크게 보이게 한다(0부터가 아님). 계산기에 수수료·마진을 넣으면 '내가 넣은 조건'도 같은 축에 빈 점으로
 function quotes(){
   const q=D.quotes, box=$('#quotes'), S=FXSend.get(), kr=S.dir==='kr';
@@ -942,12 +944,14 @@ function quotes(){
   if(!(q&&q.providers&&q.providers.length)){$('#q-sub').textContent='';box.innerHTML='<p class="hint">업체 견적을 받지 못했습니다. 위 계산기에 쓰는 업체의 수수료와 마진을 넣어 비교하세요.</p>';return}
   const amt=S.amt;
   const fee=NumFmt.parse($('#c-fee').value), mar=(+$('#c-mar').value||0)/100, r0=nowRate();
-  const rows=q.providers.filter((p)=>p.rate).map((p)=>({n:p.name,fee:p.fee,rate:p.rate,v:Math.max(0,amt-(p.fee||0))*p.rate}));
-  if(fee>0||mar>0)rows.push({n:'내가 넣은 조건',mine:true,fee,rate:r0*(1-mar),v:Math.max(0,amt-fee)*r0*(1-mar)});
+  // 금액 구간별 견적에서 넣은 금액의 총비용(%)을 구해 지금 환율에 적용(quotes.js). 구간 자료가 없으면 예전처럼 기본 견적을 늘려 씀
+  const tier=FXQuotes.at(q,amt), rows=tier.length?tier.map((p)=>({n:p.name,c:p.cost,v:amt*r0*(1-p.cost/100)})):q.providers.filter((p)=>p.rate).map((p)=>{const v=Math.max(0,amt-(p.fee||0))*p.rate;return{n:p.name,c:(1-v/(amt*r0))*100,v}});
+  if(fee>0||mar>0){const v=Math.max(0,amt-fee)*r0*(1-mar);rows.push({n:'내가 넣은 조건',mine:true,c:(1-v/(amt*r0))*100,v})}
   rows.sort((x,y)=>y.v-x.v);
   const fd=new Date(q.fetched).toLocaleDateString('ko-KR');
-  $('#q-sub').textContent=`NZ$${amt.toLocaleString('en-NZ')} 보낼 때${amt!==q.amount?` (NZ$${q.amount.toLocaleString('en-NZ')} 견적 비율로 환산)`:''} · ${fd} 수집`;
-  const table=`<details class="vt"><summary>원본 견적 표 (NZ$${q.amount.toLocaleString('en-NZ')} 기준)</summary><div class="tbl"><table><thead><tr><th>업체</th><th class="r">받는 금액</th><th class="r">수수료</th><th class="r">적용 환율</th></tr></thead><tbody>${q.providers.map((p)=>`<tr><td>${esc(p.name)}</td><td class="r num">${p.received.toLocaleString('ko-KR')}원</td><td class="r num">${p.fee==null?'—':'NZ$'+p.fee}</td><td class="r num">${p.rate??'—'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  $('#q-sub').textContent=`NZ$${amt.toLocaleString('en-NZ')} 보낼 때 · ${fd} 견적을 지금 환율에 맞춤`;
+  const tb=FXQuotes.table(q), am=(a)=>a>=1e4?`${a/1e4}만`:`${a/1e3}천`;
+  const table=tb.rows.length?`<h3 style="margin-top:14px">금액이 커지면 순위가 바뀌나</h3><p class="hint">총비용 % = 수수료 + 환율 마진. 굵은 값이 그 금액에서 가장 싼 곳</p><div class="tbl"><table class="q-t"><thead><tr><th>NZ$</th>${tb.amounts.map((a)=>`<th class="r">${am(a)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map((r)=>`<tr><td>${esc(r.name)}</td>${r.c.map((v,k)=>{const m=Math.min(...tb.rows.map((x)=>x.c[k]??99));return `<td class="r num">${v==null?'—':v===m?`<b>${v.toFixed(1)}%</b>`:`${v.toFixed(1)}%`}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:'';
   if(!rows.length){box.innerHTML=table+`<p class="hint">${esc(q.source)}</p>`;return}
   const best=rows[0].v, low=rows[rows.length-1].v, span=best-low||Math.max(1,best*.01), x0=low-span*.12, x1=best+span*.12, X=(v)=>((v-x0)/(x1-x0)*100).toFixed(2);
   const vz=rows.map((r,i)=>{const gap=best-r.v, top=i===0&&!r.mine;
@@ -955,8 +959,8 @@ function quotes(){
       <span class="nm"><b>${esc(r.n)}</b><span>${won(r.v)}</span></span>
       <div class="qt">${gap>0.5?`<i class="gap" style="left:${X(r.v)}%;width:${(+X(best)-+X(r.v)).toFixed(2)}%"></i>`:''}<i class="dot${top?' best':''}${r.mine?' mine':''}" style="left:${X(r.v)}%"></i></div>
       <span class="gp">${gap>0.5?`<b class="down">−${won(gap)}</b><br><span class="hint">${(gap/best*100).toFixed(1)}% 적게</span>`:'<b class="up">가장 많이</b>'}</span>
-      <span class="sub">${r.fee!=null?`수수료 NZ$${(+r.fee).toLocaleString('en-NZ')} · `:''}적용 환율 ${f2(r.rate)}원${r.mine?` (기준 ${f2(r0)}원에서 마진 ${(mar*100).toFixed(1)}%)`:''}</span></div>`}).join('');
-  box.innerHTML=`<div class="qv">${vz}<div class="hb-ax" aria-hidden="true"><span>← 덜 받음</span><span>가로축: 받는 원화(최저~최고 사이만)</span><span>더 받음 →</span></div></div>${table}<p class="hint" style="margin-top:6px">${esc(q.source)}</p>`;
+      <span class="sub">총비용 ${r.c.toFixed(2)}% (${won(amt*r0*r.c/100)})${r.mine?` · 수수료 NZ$${(+fee||0).toLocaleString('en-NZ')}, 마진 ${(mar*100).toFixed(1)}%`:''}</span></div>`}).join('');
+  box.innerHTML=`<div class="qv">${vz}<div class="hb-ax" aria-hidden="true"><span>← 덜 받음</span><span>가로축: 받는 원화(최저~최고 사이만)</span><span>더 받음 →</span></div></div>${table}<p class="hint" style="margin-top:6px">${esc(q.source)}. 뉴질랜드 은행(ANZ·ASB 등)과 레미틀리·레볼루트는 이 자료에 없어요. 은행 앱의 조건은 위 계산기에 넣으면 함께 비교돼요.</p>`;
 }
 // 실시간 환율: 데일리 브리프·허브와 같은 출처(Coinbase 1분 갱신, 실패 시 ECB 고시). 신호·차트·예측은 하루 마감 값 그대로
 let LIVE=null;
@@ -1022,6 +1026,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 <script src="remit.js"></script>
 <script src="banksub.js"></script>
 <script src="taxrate.js"></script>
+<script src="quotes.js"></script>
 <script src="krbanks.js"></script>
 <script src="nzbanks.js"></script>
 <script src="routes.js"></script>

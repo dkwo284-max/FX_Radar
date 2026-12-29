@@ -39,7 +39,7 @@
   const nzd = (v) => `NZ$${Number(v).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const nz0 = (v) => `NZ$${Math.round(v).toLocaleString('en-NZ')}`;
   const pc = (v, d = 2) => `${Number(v).toFixed(d)}%`;
-  const ST = { ok: ['✓', '공식 확인'], mid: ['◐', '기사·2차 자료'], chk: ['?', '확인 필요'] };
+  const ST = { ok: ['✓', '공식 확인'], srch: ['◑', '공식 안내(검색)'], mid: ['◐', '기사·2차 자료'], chk: ['?', '확인 필요'] };
   const chip = (s) => `<span class="kb-st ${esc(s)}" title="${esc(ST[s]?.[1] || '')}">${ST[s]?.[0] || ''} ${esc(ST[s]?.[1] || '')}</span>`;
   const fmtKo = (v) => (root.NumFmt && NumFmt.ko ? NumFmt.ko(v) : '');
   const parse = (s) => (root.NumFmt && NumFmt.parse ? NumFmt.parse(s) : Number(String(s).replace(/[^\d.]/g, '')));
@@ -97,16 +97,18 @@
     const M = K.remit, rb = M.recv.find((x) => x.bank === recvBank) || M.recv[0];
     return { r: R.r, usdkrw: R.usdkrw, spread: M.spread_pct, pref, recv: rb, mid: M.mid_fee_nzd };
   }
+  // 은행이 공개한 NZD 우대율(pref)이 있으면 그 값, 없으면 화면의 가정값
+  const own = (x, o) => (x.pref != null ? { ...o, pref: x.pref } : o);
   function remitView(R) {
     const M = K.remit, o = opts(R);
-    const Q = M.items.filter((x) => x.nzd !== false).map((x) => ({ x, q: quote(x, amt, o) })).sort((a, b) => a.q.cost - b.q.cost);
+    const Q = M.items.filter((x) => x.nzd !== false).map((x) => ({ x, q: quote(x, amt, own(x, o)) })).sort((a, b) => a.q.cost - b.q.cost);
     const no = M.items.filter((x) => x.nzd === false);
     const best = Q[0], worst = Q[Q.length - 1], cmax = worst.q.cost || 1;
     const CL = { margin: ['환율 마진', 'var(--accent)'], kr: ['한국 송금·전신료', 'var(--c-krw)'], nz: ['중개·NZ 수취 수수료', 'var(--muted)'] };
     const rows = Q.map(({ x, q }, i) => {
       const seg = Object.keys(CL).map((k) => (q.parts[k] > 0 ? `<i style="width:${((q.parts[k] / cmax) * 100).toFixed(2)}%;background:${CL[k][1]}" title="${CL[k][0]} ${won(q.parts[k])}"></i>` : '')).join('');
       const gap = q.nzd - best.q.nzd;
-      return `<div class="kb-row${i === 0 ? ' best' : ''}"><div class="kb-nm"><b>${esc(x.name)}</b><small>${esc(x.kind)} ${chip(x.status)}</small></div>
+      return `<div class="kb-row${i === 0 ? ' best' : ''}"><div class="kb-nm"><b>${esc(x.name)}</b><small>${x.pref != null ? `우대 ${x.pref}% 공개` : `우대 ${pref}% 가정`} · 수수료 ${won(q.fee + q.cable)} ${chip(x.status)}</small></div>
         <div class="kb-tr st">${seg}</div>
         <div class="kb-v"><b>${nzd(q.nzd)}</b><small>${i === 0 ? '최저 비용' : `−${nzd(-gap)}`} · 비용 ${pc(q.pct)}</small></div>
         ${x.note ? `<div class="kb-note">${esc(x.note)} ${srcA(x.src, x.src2)}</div>` : ''}</div>`;
@@ -117,20 +119,23 @@
 
     return `<div class="calc">
         <label for="kb-amt">쓸 원화 (수수료 포함)<input id="kb-amt" type="text" inputmode="numeric" autocomplete="off" value="${Math.round(amt).toLocaleString('ko-KR')}" data-num><small class="hint" id="kb-amt-ko">${esc(fmtKo(amt))} · 약 US$${Math.round(amt / R.usdkrw).toLocaleString('en-US')}</small></label>
-        <label for="kb-pref">환율 우대율 <b id="kb-pref-v">${pref}%</b><input id="kb-pref" type="range" min="0" max="90" step="10" value="${pref}"><small class="hint">마진 ${M.spread_pct}% 중 깎아주는 비율</small></label>
+        <label for="kb-pref">우대율 가정 <b id="kb-pref-v">${pref}%</b><input id="kb-pref" type="range" min="0" max="90" step="10" value="${pref}"><small class="hint">NZD 우대율을 공개하지 않은 은행에 적용(마진 ${M.spread_pct}% 중 깎아주는 비율)</small></label>
         <label for="kb-recv">뉴질랜드 받는 은행<select id="kb-recv">${M.recv.map((x) => `<option${x.bank === recvBank ? ' selected' : ''}>${esc(x.bank)}</option>`).join('')}</select><small class="hint">수취 수수료 NZ$${o.recv.fee}${o.recv.note ? ' · ' + esc(o.recv.note) : ''} + 중개 NZ$${M.mid_fee_nzd}(가정)</small></label>
       </div>
-      <p class="kb-lead">${won(amt)}을 보내면 <b>${esc(best.x.name)}</b>이 <b>${nzd(best.q.nzd)}</b>로 가장 많이 받고, ${esc(worst.x.name)}보다 <b>${nzd(best.q.nzd - worst.q.nzd)}</b> 더 받아요.
+      <p class="kb-lead">${won(amt)}을 보낼 때 가장 많이 받는 곳은 <b>${esc(best.x.name)}</b>(<b>${nzd(best.q.nzd)}</b>)예요. ${esc(worst.x.name)}보다 <b>${nzd(best.q.nzd - worst.q.nzd)}</b> 더 받아요.
         은행 간 고정 수수료 차이는 최대 ${won(fixedSpread)}인데, 우대율을 0%→90%로 올리면 <b>${nzd(prefGain)}</b>(${won(prefGain * R.r)}) 차이가 나요${prefGain * R.r > fixedSpread ? ' — 이 금액에선 <b>은행 고르기보다 우대율이 더 중요</b>해요' : ' — 이 금액에선 <b>고정 수수료가 더 중요</b>해요'}.</p>
       <div class="legend">${Object.values(CL).map(([n, c]) => `<span><i style="background:${c};height:8px"></i>${n}</span>`).join('')}<span>막대 = 총비용(원) · 오른쪽 = 받는 NZD</span></div>
       <div class="kb-bars">${rows}</div>
       ${no.length ? `<p class="kb-no">🚫 NZD로 못 보내는 곳: ${no.map((x) => `<b>${esc(x.name)}</b> — ${esc(x.note)} ${srcA(x.src, x.src2)}`).join(' · ')}</p>` : ''}
       <h3 class="kb-h">금액이 커지면? <span class="hint">총비용 %(가로축 로그)</span></h3>
       <div id="kb-curve"></div>
-      <details class="vt"><summary>표로 보기</summary><div class="tbl"><table><thead><tr><th>은행</th><th class="r">송금수수료</th><th class="r">전신료</th><th class="r">환율 마진</th><th class="r">NZ 쪽</th><th class="r">총비용</th><th class="r">받는 NZD</th><th>확인</th><th>출처</th></tr></thead><tbody>
-      ${Q.map(({ x, q }) => `<tr><td>${esc(x.name)}</td><td class="r num">${won(q.fee)}</td><td class="r num">${won(q.cable)}</td><td class="r num">${won(q.parts.margin)}</td><td class="r num">${won(q.parts.nz)}</td><td class="r num">${won(q.cost)} <small>${pc(q.pct)}</small></td><td class="r num">${nzd(q.nzd)}</td><td>${chip(x.status)}</td><td>${srcA(x.src, x.src2)}</td></tr>`).join('')}
+      <details class="vt"><summary>표로 보기</summary><div class="tbl"><table><thead><tr><th>은행</th><th class="r">송금수수료</th><th class="r">전신료</th><th class="r">우대율</th><th class="r">환율 마진</th><th class="r">NZ 쪽</th><th class="r">총비용</th><th class="r">받는 NZD</th><th>확인</th><th>출처</th></tr></thead><tbody>
+      ${Q.map(({ x, q }) => `<tr><td>${esc(x.name)}</td><td class="r num">${won(q.fee)}</td><td class="r num">${won(q.cable)}</td><td class="r num">${x.pref ?? pref}%${x.pref != null ? '' : ' 가정'}</td><td class="r num">${won(q.parts.margin)}</td><td class="r num">${won(q.parts.nz)}</td><td class="r num">${won(q.cost)} <small>${pc(q.pct)}</small></td><td class="r num">${nzd(q.nzd)}</td><td>${chip(x.status)}</td><td>${srcA(x.src, x.src2)}</td></tr>`).join('')}
       </tbody></table></div></details>
-      <p class="hint">${esc(M.spread_note)} ${srcA(M.spread_src)} ${esc(M.pref_note || '')} ${srcA(M.pref_src)} ${esc(M.mid_note)} ${esc(M.excluded)} ${srcA(M.excluded_src)} 모든 은행에 같은 마진을 넣었으니 <b>실제 차이는 은행 앱의 '송금 보낼 때 환율'과 우대율</b>로 확인하세요.</p>`;
+      <p class="hint">${esc(M.spread_note)} ${srcA(M.spread_src)} ${esc(M.pref_note || '')} ${srcA(M.pref_src)} ${esc(M.mid_note)} ${esc(M.excluded)} ${srcA(M.excluded_src)} 깎기 전 마진은 모든 은행에 똑같이 넣었으니 <b>실제 차이는 은행 앱의 '송금 보낼 때 환율'과 우대율</b>로 확인하세요.</p>${refs(M)}`;
+  }
+  function refs(M) {
+    return (M.refs || []).length ? `<h3 class="kb-h">직접 견줘 볼 자료</h3><ul class="kb-refs">${M.refs.map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a><span>${esc(x.d)}</span><small>${esc(x.how)}</small></li>`).join('')}</ul>` : '';
   }
 
   /** 금액별 총비용% — 우대율별 띠(은행 간 최저~최고) */

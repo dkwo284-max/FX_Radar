@@ -37,6 +37,7 @@ jobs:
       - run: node tests/limit_test.js
       - run: node tests/krbanks_test.js
       - run: node tests/nzbanks_test.js
+      - run: node tests/quotes_test.js
       - run: node tests/routes_test.js
       - run: node tests/taxrate_test.js
       - run: node tests/decide_test.js

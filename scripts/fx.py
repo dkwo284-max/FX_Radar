@@ -46,6 +46,23 @@ def fetch_series(start: str) -> dict[str, dict[str, float]]:
     raise RuntimeError(f"환율 데이터를 받지 못함: {last}")
 
 
+TIERS = (1000, 10000, 50000, 100000)
+
+
+def quotes_all(amount: int) -> dict | None:
+    """기본 금액 견적 + 금액 구간별 견적(tiers). mid = 그 시각 중간 환율(Wise 는 중간 환율을 그대로 씀)."""
+    got = {a: wise_quotes(a) for a in sorted({amount, *TIERS})}
+    base = got[amount]
+    if not base:
+        return None
+    base["tiers"] = []
+    for a, q in got.items():
+        mid = next((p["rate"] for p in q["providers"] if p["name"] == "Wise"), None) if q else None
+        if mid:
+            base["tiers"].append({"amount": a, "mid": mid, "providers": [{k: p[k] for k in ("name", "received", "fee", "rate")} for p in q["providers"]]})
+    return base
+
+
 def wise_quotes(amount: int = 1000) -> dict | None:
     """Wise 공개 비교 API: NZD amount → KRW, 업체별 받는 금액. 실패하면 None."""
     try:
@@ -295,7 +312,7 @@ def main() -> int:
         got = _try(fetch_calib, "calib")
         if got and (got.get("NZD") or got.get("USD") or any((got.get("tables") or {}).values())):
             extra["calib"] = got
-    data = build(rates, prev, cfg, wise_quotes(int(cfg.get("send_amount", 1000))), now, extra)
+    data = build(rates, prev, cfg, quotes_all(int(cfg.get("send_amount", 1000))), now, extra)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     notify(data["new_alerts"])
