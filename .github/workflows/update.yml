@@ -42,6 +42,7 @@ jobs:
       - run: node tests/taxrate_test.js
       - run: node tests/decide_test.js
       - run: node tests/usdgauge_test.js
+      - run: node tests/live_test.js
       - name: Check policy rates (기준금리 공식 통계·보도 확인, 실패해도 계속)
         continue-on-error: true
         run: python scripts/cb_rates.py
@@ -57,6 +58,9 @@ jobs:
       - name: Build usd.json (달러 게이지 · FRED와 지정학 위험 지수, 못 받으면 옛 값 유지)
         continue-on-error: true
         run: python scripts/usd_gauge.py
+      - name: Build econ-moves.json (경제 발표 뒤 하루 움직임 · 야후 한 시간 값, 못 받으면 옛 값 유지)
+        continue-on-error: true
+        run: python scripts/econ_moves.py
       - name: Build kr-quotes.json (한국 주식 종가·환율 → 배당 대시보드용, 실패해도 환율 갱신은 계속)
         continue-on-error: true
         run: python scripts/kr_quotes.py
@@ -72,6 +76,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add web/data/fx.json
           [ -f web/data/usd.json ] && git add web/data/usd.json
+          [ -f web/data/econ-moves.json ] && git add web/data/econ-moves.json
           [ -f web/data/cb-auto.json ] && git add web/data/cb-auto.json
           [ -f web/data/kr-quotes.json ] && git add web/data/kr-quotes.json
           [ -f web/data/rules-watch.json ] && git add web/data/rules-watch.json

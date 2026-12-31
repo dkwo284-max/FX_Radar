@@ -146,6 +146,18 @@ body[data-view="send"] .sb-ch,body[data-view="bank"] .sb-ch{display:flex}
 .mt li{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.mt li:first-child{border-top:0}
 .mt .d,.mt .n{display:flex;flex-direction:column;line-height:1.35}.mt .d b{font-family:var(--mono);font-weight:500;font-size:16px;color:var(--accent)}.mt small{font-size:12.5px;color:var(--muted)}.mt .n b{font-size:14.5px}
 .tag{font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--mid-bg);white-space:nowrap}.tag.u{background:var(--good-bg);color:var(--good)}.tag.d{background:var(--bad-bg);color:var(--bad)}
+/* 환율이 왜 움직였나 · 큰 사건 · 경제 발표 (live.js) */
+.lv-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.lv-late{color:var(--bad);font-weight:600}
+.lv-px{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.lv-px>div{display:grid;gap:1px;padding:8px 10px;border-radius:10px;background:var(--soft);line-height:1.4}.lv-px span{font-size:12.5px;color:var(--muted)}.lv-px b{font-size:17px;font-weight:500}.lv-px small{font-size:12px;color:var(--muted)}.lv-px i{font-style:normal;font-weight:600}.lv-px small.m,.lv-px small.x{color:var(--ink);font-weight:600}
+@media (max-width:620px){.lv-px{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lv-al{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--bad-bg);font-size:13.5px}
+.lv-seg{gap:5px}.lv-seg button{padding:4px 11px}.lv-seg small{opacity:.7}
+.lv-l,.lv-m{list-style:none;margin:0;padding:0}.lv-l>li{padding:9px 0;border-top:1px solid var(--line)}.lv-l>li:first-child{border-top:0;padding-top:0}.lv-l a{color:var(--ink);text-decoration:none;font-weight:500;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}.lv-l a:hover{text-decoration:underline}
+.lv-h{display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;font-size:12.5px;color:var(--muted);margin-bottom:2px}.lv-h button{border:0;background:none;padding:2px 4px;min-height:28px;font-size:12.5px;color:var(--muted);font-weight:600}
+.lv-b{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--ink);padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 16%,transparent)}.lv-b::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+.lv-m{margin-top:5px;padding-left:10px;border-left:2px solid var(--line);display:grid;gap:5px;font-size:13px;color:var(--muted)}.lv-m a{font-size:13px;font-weight:400}
+.is-ch svg{display:block;max-width:100%;touch-action:pan-y}.is-ch text{font-size:12px;fill:var(--muted)}.is-ch text.e{fill:var(--ink);font-weight:600}.is-tip{min-height:2.9em}
+.ec{align-items:start!important;grid-template-columns:74px minmax(0,1fr)!important}.ec-m{font-size:12.5px;color:var(--muted);margin-top:2px}.ec-m summary{cursor:pointer;min-height:28px;line-height:28px}.ec-b{display:grid;grid-template-columns:76px minmax(0,1fr) 48px;gap:4px 8px;align-items:center;max-width:380px}.ec-b i{height:10px}.ec-b em{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--accent)}.ec-b em.t{background:color-mix(in srgb,var(--muted) 45%,transparent)}.ec-b b{font-weight:500;text-align:right;color:var(--ink)}
 .mt-w{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--bad-bg);margin-bottom:8px;font-size:13.5px}
 /* 전망 머리글: 두 근거를 나란히, 답은 하나 */
 .ev2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.ev2>div{border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:grid;gap:2px;align-content:start}
@@ -454,10 +466,13 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <div class="hm-go"><button type="button" class="pri" data-view="send">어디로, 어떻게 보낼까</button><button type="button" data-go="mid">근거 자세히</button><button type="button" data-view="outlook">어느 통화로 둘까</button></div>
     <p class="hint" id="hm-opp"></p>
   </section>
+  <section class="panel" data-tab="today" id="lv-panel" aria-label="환율이 왜 움직였나" hidden></section>
   <section class="panel" data-tab="today" id="tg-panel" aria-label="내 목표 환율"></section>
   <section class="panel" data-tab="today" id="mt-panel" aria-label="다음 금리 회의" hidden>
     <h2>다음 금리 회의</h2><div id="mt-list"></div><p class="hint" id="mt-nt"></p>
   </section>
+
+  <section class="panel" data-tab="today" id="ec-panel" aria-label="경제 발표 캘린더" hidden></section>
 
   <section class="panel" data-tab="outlook" id="ug-panel" aria-label="어느 통화로 들고 있을까" hidden></section>
   <section class="panel" data-tab="outlook" id="fc-panel" hidden>
@@ -490,6 +505,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
     <p class="ch-cap" id="ch-cap"></p>
   </section>
 
+  <section class="panel" data-tab="outlook" id="is-panel" aria-label="큰 사건 모아 보기" hidden></section>
   <section class="panel" data-tab="outlook" id="dc-panel" hidden>
     <h2>누구 때문에 움직였나 <span class="hint">NZD/KRW = NZD/USD × USD/KRW</span></h2>
     <div id="decomp"></div>
@@ -1021,6 +1037,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 <script src="sync.js"></script>
 <script src="home.js"></script>
 <script src="usdgauge.js"></script>
+<script src="live.js"></script>
 <script src="limit.js"></script>
 <script src="planner.js"></script>
 <script src="remit.js"></script>

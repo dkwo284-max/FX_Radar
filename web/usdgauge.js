@@ -63,7 +63,7 @@
   try { const v = localStorage.getItem('fx.ug'); if (P[v]) cur = v; } catch (e) { /* 저장 불가 */ }
 
   const css = document.createElement('style');
-  css.textContent = `#ug-panel{--ug-us:#1c6b40;--ug-au:#e0a800}:root[data-theme="dark"] #ug-panel{--ug-us:#7fd6a2;--ug-au:#f2cf4a}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #ug-panel{--ug-us:#7fd6a2;--ug-au:#f2cf4a}}
+  css.textContent = `:is(#ug-panel,#lv-panel,#is-panel){--ug-us:#1c6b40;--ug-au:#e0a800}:root[data-theme="dark"] :is(#ug-panel,#lv-panel,#is-panel){--ug-us:#7fd6a2;--ug-au:#f2cf4a}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(#ug-panel,#lv-panel,#is-panel){--ug-us:#7fd6a2;--ug-au:#f2cf4a}}
 .ug-two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .ug-d{border:1px solid var(--line);border-radius:12px;padding:12px 10px;background:var(--surface);display:grid;gap:4px;text-align:center;align-content:start;justify-items:center;color:var(--ink);font-size:13px;line-height:1.45}
 .ug-d[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
