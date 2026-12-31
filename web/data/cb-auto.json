@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-31T08:17+00:00",
+ "updated_at": "2026-12-31T22:04+00:00",
  "banks": {
   "nz": {
    "rate": 3.0,
@@ -34,11 +34,10 @@
    "status": "official",
    "src": "FRED(연준 목표범위)",
    "url": "https://fred.stlouisfed.org/series/DFEDTARU",
-   "confirmed_to": "2026-12-30"
+   "confirmed_to": "2026-12-31"
   }
  },
  "errors": {
-  "BIS": "HTTP Error 503: Service Unavailable",
-  "ECOS": "<urlopen error timed out>"
+  "BIS": "HTTP Error 503: Service Unavailable"
  }
 }
