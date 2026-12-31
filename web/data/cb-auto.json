@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-31T00:58+00:00",
+ "updated_at": "2026-12-31T07:02+00:00",
  "banks": {
   "nz": {
    "rate": 3.0,
@@ -21,7 +21,7 @@
    "status": "official",
    "src": "한국은행 ECOS",
    "url": "https://ecos.bok.or.kr/",
-   "confirmed_to": "2026-12-28"
+   "confirmed_to": "2026-12-29"
   },
   "us": {
    "rate": 4.125,
