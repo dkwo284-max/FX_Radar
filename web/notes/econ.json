@@ -1,10 +1,54 @@
 {
  "checked": "2026-12-31",
  "missing": {
-  "ko": "미국 소비자물가·고용과 호주 발표",
-  "en": "US CPI and jobs, and all Australian releases"
+  "ko": "호주 발표",
+  "en": "Australian releases"
  },
  "events": [
+  {
+   "id": "us-cpi",
+   "c": "us",
+   "ko": "소비자물가",
+   "en": "Consumer prices (CPI)",
+   "hot": true,
+   "items": [
+    {"at": "2027-01-13T13:30Z", "ref": "12월분", "ref_en": "Dec data"},
+    {"at": "2027-02-11T13:30Z", "ref": "1월분", "ref_en": "Jan data"},
+    {"at": "2027-03-10T13:30Z", "ref": "2월분", "ref_en": "Feb data"},
+    {"at": "2027-04-13T12:30Z", "ref": "3월분", "ref_en": "Mar data"},
+    {"at": "2027-05-12T12:30Z", "ref": "4월분", "ref_en": "Apr data"},
+    {"at": "2027-06-10T12:30Z", "ref": "5월분", "ref_en": "May data"},
+    {"at": "2027-07-14T12:30Z", "ref": "6월분", "ref_en": "Jun data"},
+    {"at": "2027-08-11T12:30Z", "ref": "7월분", "ref_en": "Jul data"},
+    {"at": "2027-09-14T12:30Z", "ref": "8월분", "ref_en": "Aug data"},
+    {"at": "2027-10-14T12:30Z", "ref": "9월분", "ref_en": "Sep data"},
+    {"at": "2027-11-10T13:30Z", "ref": "10월분", "ref_en": "Oct data"},
+    {"at": "2027-12-10T13:30Z", "ref": "11월분", "ref_en": "Nov data"}
+   ],
+   "past": []
+  },
+  {
+   "id": "us-jobs",
+   "c": "us",
+   "ko": "고용보고서 (일자리·실업률)",
+   "en": "Jobs report",
+   "hot": true,
+   "items": [
+    {"at": "2027-01-08T13:30Z", "ref": "12월분", "ref_en": "Dec data"},
+    {"at": "2027-02-05T13:30Z", "ref": "1월분", "ref_en": "Jan data"},
+    {"at": "2027-03-05T13:30Z", "ref": "2월분", "ref_en": "Feb data"},
+    {"at": "2027-04-02T12:30Z", "ref": "3월분", "ref_en": "Mar data"},
+    {"at": "2027-05-07T12:30Z", "ref": "4월분", "ref_en": "Apr data"},
+    {"at": "2027-06-04T12:30Z", "ref": "5월분", "ref_en": "May data"},
+    {"at": "2027-07-02T12:30Z", "ref": "6월분", "ref_en": "Jun data"},
+    {"at": "2027-08-06T12:30Z", "ref": "7월분", "ref_en": "Jul data"},
+    {"at": "2027-09-03T12:30Z", "ref": "8월분", "ref_en": "Aug data"},
+    {"at": "2027-10-08T12:30Z", "ref": "9월분", "ref_en": "Sep data"},
+    {"at": "2027-11-05T12:30Z", "ref": "10월분", "ref_en": "Oct data"},
+    {"at": "2027-12-03T13:30Z", "ref": "11월분", "ref_en": "Nov data"}
+   ],
+   "past": []
+  },
   {
    "id": "us-pce",
    "c": "us",
@@ -142,6 +186,10 @@
   }
  ],
  "sources": [
+  {
+   "title": "미국 백악관 예산처(OMB) 2027년 주요 경제지표 발표 일정",
+   "url": "https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf"
+  },
   {
    "title": "미국 경제분석국(BEA) 2027년 발표 일정",
    "url": "https://www.bea.gov/news/schedule/next-year"
