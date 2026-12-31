@@ -1,0 +1,170 @@
+{
+ "checked": "2026-12-31",
+ "missing": {
+  "ko": "미국 소비자물가·고용과 호주 발표",
+  "en": "US CPI and jobs, and all Australian releases"
+ },
+ "events": [
+  {
+   "id": "us-pce",
+   "c": "us",
+   "ko": "PCE 물가 (연준이 보는 물가)",
+   "en": "PCE inflation (the Fed’s gauge)",
+   "hot": true,
+   "items": [
+    {"at": "2027-01-28T13:30Z", "ref": "12월분", "ref_en": "Dec data"},
+    {"at": "2027-02-25T13:30Z", "ref": "1월분", "ref_en": "Jan data"},
+    {"at": "2027-03-31T12:30Z", "ref": "2월분", "ref_en": "Feb data"},
+    {"at": "2027-04-29T12:30Z", "ref": "3월분", "ref_en": "Mar data"},
+    {"at": "2027-05-27T12:30Z", "ref": "4월분", "ref_en": "Apr data"},
+    {"at": "2027-06-25T12:30Z", "ref": "5월분", "ref_en": "May data"},
+    {"at": "2027-07-29T12:30Z", "ref": "6월분", "ref_en": "Jun data"},
+    {"at": "2027-08-25T12:30Z", "ref": "7월분", "ref_en": "Jul data"},
+    {"at": "2027-09-30T12:30Z", "ref": "8월분", "ref_en": "Aug data"},
+    {"at": "2027-10-28T12:30Z", "ref": "9월분", "ref_en": "Sep data"},
+    {"at": "2027-11-24T13:30Z", "ref": "10월분", "ref_en": "Oct data"},
+    {"at": "2027-12-22T13:30Z", "ref": "11월분", "ref_en": "Nov data"}
+   ],
+   "past": ["2026-02-20T13:30Z", "2026-03-13T12:30Z", "2026-04-09T12:30Z", "2026-04-30T12:30Z", "2026-05-28T12:30Z", "2026-06-25T12:30Z", "2026-07-30T12:30Z", "2026-08-26T12:30Z", "2026-09-30T12:30Z", "2026-10-29T12:30Z", "2026-11-25T13:30Z", "2026-12-23T13:30Z"],
+   "note": "미국 성장률(GDP)과 같은 시각에 나오는 발표라, 둘이 합쳐진 움직임이에요."
+  },
+  {
+   "id": "us-gdp",
+   "c": "us",
+   "ko": "경제성장률(GDP)",
+   "en": "GDP growth",
+   "hot": true,
+   "items": [
+    {"at": "2027-01-28T13:30Z", "ref": "4분기 속보치", "ref_en": "Q4 advance estimate"},
+    {"at": "2027-02-25T13:30Z", "ref": "4분기 수정치", "ref_en": "Q4 second estimate"},
+    {"at": "2027-03-31T12:30Z", "ref": "4분기 확정치", "ref_en": "Q4 third estimate"},
+    {"at": "2027-04-29T12:30Z", "ref": "1분기 속보치", "ref_en": "Q1 advance estimate"},
+    {"at": "2027-05-27T12:30Z", "ref": "1분기 수정치", "ref_en": "Q1 second estimate"},
+    {"at": "2027-06-25T12:30Z", "ref": "1분기 확정치", "ref_en": "Q1 third estimate"},
+    {"at": "2027-07-29T12:30Z", "ref": "2분기 속보치", "ref_en": "Q2 advance estimate"},
+    {"at": "2027-08-25T12:30Z", "ref": "2분기 수정치", "ref_en": "Q2 second estimate"},
+    {"at": "2027-09-30T12:30Z", "ref": "2분기 확정치", "ref_en": "Q2 third estimate"},
+    {"at": "2027-10-28T12:30Z", "ref": "3분기 속보치", "ref_en": "Q3 advance estimate"},
+    {"at": "2027-11-24T13:30Z", "ref": "3분기 수정치", "ref_en": "Q3 second estimate"},
+    {"at": "2027-12-22T13:30Z", "ref": "3분기 확정치", "ref_en": "Q3 third estimate"}
+   ],
+   "past": []
+  },
+  {
+   "id": "kr-cpi",
+   "c": "kr",
+   "ko": "소비자물가",
+   "en": "Consumer prices (CPI)",
+   "hot": true,
+   "items": [
+    {"at": "2027-02-01T23:00Z", "ref": "1월분", "ref_en": "Jan data"},
+    {"at": "2027-03-04T23:00Z", "ref": "2월분", "ref_en": "Feb data"},
+    {"at": "2027-04-01T23:00Z", "ref": "3월분", "ref_en": "Mar data"},
+    {"at": "2027-05-03T23:00Z", "ref": "4월분", "ref_en": "Apr data"},
+    {"at": "2027-06-01T23:00Z", "ref": "5월분", "ref_en": "May data"},
+    {"at": "2027-07-01T23:00Z", "ref": "6월분", "ref_en": "Jun data"},
+    {"at": "2027-08-02T23:00Z", "ref": "7월분", "ref_en": "Jul data"},
+    {"at": "2027-09-01T23:00Z", "ref": "8월분", "ref_en": "Aug data"},
+    {"at": "2027-10-04T23:00Z", "ref": "9월분", "ref_en": "Sep data"},
+    {"at": "2027-11-01T23:00Z", "ref": "10월분", "ref_en": "Oct data"},
+    {"at": "2027-12-01T23:00Z", "ref": "11월분", "ref_en": "Nov data"},
+    {"at": "2027-12-30T23:00Z", "ref": "12월분", "ref_en": "Dec data"}
+   ],
+   "past": ["2026-02-02T23:00Z", "2026-03-05T23:00Z", "2026-04-01T23:00Z", "2026-05-05T23:00Z", "2026-06-01T23:00Z", "2026-07-01T23:00Z", "2026-08-03T23:00Z", "2026-09-01T23:00Z", "2026-10-01T23:00Z", "2026-11-02T23:00Z", "2026-12-01T23:00Z", "2026-12-30T23:00Z"]
+  },
+  {
+   "id": "kr-jobs",
+   "c": "kr",
+   "ko": "고용동향",
+   "en": "Employment",
+   "items": [
+    {"at": "2027-01-12T23:00Z", "ref": "12월분", "ref_en": "Dec data"},
+    {"at": "2027-02-16T23:00Z", "ref": "1월분", "ref_en": "Jan data"},
+    {"at": "2027-03-16T23:00Z", "ref": "2월분", "ref_en": "Feb data"},
+    {"at": "2027-04-13T23:00Z", "ref": "3월분", "ref_en": "Mar data"},
+    {"at": "2027-05-11T23:00Z", "ref": "4월분", "ref_en": "Apr data"},
+    {"at": "2027-06-08T23:00Z", "ref": "5월분", "ref_en": "May data"},
+    {"at": "2027-07-13T23:00Z", "ref": "6월분", "ref_en": "Jun data"},
+    {"at": "2027-08-10T23:00Z", "ref": "7월분", "ref_en": "Jul data"},
+    {"at": "2027-09-21T23:00Z", "ref": "8월분", "ref_en": "Aug data"},
+    {"at": "2027-10-12T23:00Z", "ref": "9월분", "ref_en": "Sep data"},
+    {"at": "2027-11-09T23:00Z", "ref": "10월분", "ref_en": "Oct data"},
+    {"at": "2027-12-14T23:00Z", "ref": "11월분", "ref_en": "Nov data"}
+   ],
+   "past": ["2026-01-13T23:00Z", "2026-02-10T23:00Z", "2026-03-17T23:00Z", "2026-04-14T23:00Z", "2026-05-12T23:00Z", "2026-06-10T23:00Z", "2026-07-14T23:00Z", "2026-08-11T23:00Z", "2026-09-08T23:00Z", "2026-10-15T23:00Z", "2026-11-10T23:00Z", "2026-12-15T23:00Z"]
+  },
+  {
+   "id": "kr-gdp",
+   "c": "kr",
+   "ko": "경제성장률(GDP)",
+   "en": "GDP growth",
+   "hot": true,
+   "items": [
+    {"at": "2027-01-20T23:00Z", "ref": "4분기 속보치", "ref_en": "Q4 advance estimate"},
+    {"at": "2027-04-21T23:00Z", "ref": "1분기 속보치", "ref_en": "Q1 advance estimate"},
+    {"at": "2027-07-21T23:00Z", "ref": "2분기 속보치", "ref_en": "Q2 advance estimate"},
+    {"at": "2027-10-25T23:00Z", "ref": "3분기 속보치", "ref_en": "Q3 advance estimate"}
+   ],
+   "past": ["2026-01-21T23:00Z", "2026-04-22T23:00Z", "2026-07-22T23:00Z", "2026-10-26T23:00Z"]
+  },
+  {
+   "id": "nz-cpi",
+   "c": "nz",
+   "ko": "소비자물가",
+   "en": "Consumer prices (CPI)",
+   "hot": true,
+   "items": [
+    {"at": "2027-01-26T21:45Z", "ref": "4분기", "ref_en": "Q4"}
+   ],
+   "past": ["2026-01-22T21:45Z", "2026-04-20T22:45Z", "2026-07-20T22:45Z", "2026-10-21T21:45Z"]
+  },
+  {
+   "id": "nz-jobs",
+   "c": "nz",
+   "ko": "실업률·고용",
+   "en": "Labour market",
+   "hot": true,
+   "items": [
+    {"at": "2027-02-02T21:45Z", "ref": "4분기", "ref_en": "Q4"}
+   ],
+   "past": ["2026-02-03T21:45Z", "2026-05-05T22:45Z", "2026-08-04T22:45Z", "2026-11-03T21:45Z"]
+  },
+  {
+   "id": "nz-gdp",
+   "c": "nz",
+   "ko": "경제성장률(GDP)",
+   "en": "GDP growth",
+   "hot": true,
+   "items": [
+    {"at": "2027-03-17T21:45Z", "ref": "4분기", "ref_en": "Q4"}
+   ],
+   "past": ["2026-03-18T21:45Z", "2026-06-17T22:45Z", "2026-09-16T22:45Z", "2026-12-16T21:45Z"]
+  }
+ ],
+ "sources": [
+  {
+   "title": "미국 경제분석국(BEA) 2027년 발표 일정",
+   "url": "https://www.bea.gov/news/schedule/next-year"
+  },
+  {
+   "title": "국가데이터처 보도계획",
+   "url": "https://mods.go.kr/menu.es?mid=a10305000000"
+  },
+  {
+   "title": "한국은행 통계공표일정",
+   "url": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?menuNo=200775"
+  },
+  {
+   "title": "Stats NZ 소비자물가",
+   "url": "https://www.stats.govt.nz/indicators/consumers-price-index-cpi/"
+  },
+  {
+   "title": "Stats NZ 실업률",
+   "url": "https://www.stats.govt.nz/indicators/unemployment-rate/"
+  },
+  {
+   "title": "Stats NZ GDP",
+   "url": "https://www.stats.govt.nz/indicators/gross-domestic-product-gdp/"
+  }
+ ]
+}

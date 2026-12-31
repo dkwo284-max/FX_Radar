@@ -58,6 +58,9 @@ jobs:
       - name: Build usd.json (달러 게이지 · FRED와 지정학 위험 지수, 못 받으면 옛 값 유지)
         continue-on-error: true
         run: python scripts/usd_gauge.py
+      - name: Roll NZ release dates (뉴질랜드 통계청의 다음 발표일, 못 읽으면 그대로)
+        continue-on-error: true
+        run: python scripts/econ_dates.py
       - name: Build econ-moves.json (경제 발표 뒤 하루 움직임 · 야후 한 시간 값, 못 받으면 옛 값 유지)
         continue-on-error: true
         run: python scripts/econ_moves.py
@@ -76,6 +79,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add web/data/fx.json
           [ -f web/data/usd.json ] && git add web/data/usd.json
+          git add web/notes/econ.json
           [ -f web/data/econ-moves.json ] && git add web/data/econ-moves.json
           [ -f web/data/cb-auto.json ] && git add web/data/cb-auto.json
           [ -f web/data/kr-quotes.json ] && git add web/data/kr-quotes.json
