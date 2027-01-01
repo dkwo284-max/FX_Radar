@@ -475,6 +475,7 @@ body:not([data-bk="all"]) .nb-jump{display:none}
   <section class="panel" data-tab="today" id="ec-panel" aria-label="경제 발표 캘린더" hidden></section>
 
   <section class="panel" data-tab="outlook" id="ug-panel" aria-label="어느 통화로 들고 있을까" hidden></section>
+  <section class="panel" data-tab="outlook" id="sn-panel" aria-label="만약에 더 떨어진다면" hidden></section>
   <section class="panel" data-tab="outlook" id="fc-panel" hidden>
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
       <h2>앞으로의 방향 신호</h2>
@@ -1037,6 +1038,7 @@ fetch('data/fx.json',{cache:'no-store'}).then((r)=>r.ok?r.json():Promise.reject(
 <script src="sync.js"></script>
 <script src="home.js"></script>
 <script src="usdgauge.js"></script>
+<script src="scenario.js"></script>
 <script src="live.js"></script>
 <script src="limit.js"></script>
 <script src="planner.js"></script>

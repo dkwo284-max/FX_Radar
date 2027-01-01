@@ -1,0 +1,31 @@
+{
+ "note": "NZD/KRW 시나리오의 가정과 은행 전망. 손으로 적는 값이라 출처와 날짜를 함께 둔다. 범위(원)는 NZD/USD × USD/KRW 로 화면과 파이썬이 계산하므로 여기 적지 않는다. 그 은행이 낸 자료를 직접 읽은 값은 read=1, 기사로 본 값은 read=0. asof 는 은행 전망을 다시 확인한 날이고 90일이 지나면 화면에 오래됐다고 표시한다.",
+ "asof": "2027-01-02",
+ "line": {"v": 0.5305, "t": "2026년 12월에 찍은 17년 만의 최저"},
+ "list": [
+  {"k": "up", "n": "은행 전망대로", "s": "NZ달러 반등", "nu": [0.59, 0.6], "uk": [1230, 1280], "why": "은행들이 내놓은 2027년 말 숫자를 그대로 곱한 값이에요. 원화가 세지지만 NZ달러가 더 많이 오른다고 봐요."},
+  {"k": "s1", "n": "완만한 하락", "s": "원화만 조금 더 강세", "nu": [0.52, 0.525], "uk": [1270, 1300], "why": "한은이 3.50~3.75%까지 올리고 뉴질랜드는 3.25%에서 멈추는 경우예요. 뉴질랜드 중앙은행은 3.50%까지 올린다고 봐요."},
+  {"k": "s2", "n": "뚜렷한 하락", "s": "원화 강세와 NZ달러 약세가 함께", "nu": [0.5, 0.515], "uk": [1230, 1260], "why": "한은이 3.75~4.00%까지 올리고 뉴질랜드는 3.00%에 묶이는 경우예요. 뉴질랜드 중앙은행이 낸 전망(3.50%)보다 꽤 낮은 가정이에요."},
+  {"k": "s3", "n": "극단", "s": "뉴질랜드 침체까지 겹침", "nu": [0.48, 0.5], "uk": [1200, 1220], "why": "한은이 4.00%를 넘기고 뉴질랜드는 침체로 금리를 내리는 경우예요."}
+ ],
+ "banks": {
+  "nu": [
+   {"n": "ANZ", "v": 0.6, "d": "2026-12-18", "read": 1, "u": "https://www.anz.co.nz/content/dam/anzconz/documents/economics-and-market-research/2026/ANZ-Data-Wrap-20261218.pdf"},
+   {"n": "키위뱅크", "v": 0.6, "d": "2026-12쯤", "read": 0, "u": "https://www.poundsterlinglive.com/nzd/24055-new-zealand-dollar-forecast-floor-kiwibank-2027", "x": "그 전에 0.5073까지 내려갈 수 있다고 봄"},
+   {"n": "BNZ", "v": 0.59, "d": "2026-12쯤", "read": 0, "u": "https://www.bnz.co.nz/institutional-banking/research/publications/currency-research"}
+  ],
+  "uk": [
+   {"n": "골드만삭스", "v": 1280, "d": "2026-11-24", "read": 0, "u": "https://www.mt.co.kr/stock/2026/11/24/2026112414284172080"},
+   {"n": "ING", "v": 1275, "d": "2026-11-26", "read": 0, "u": "https://www.fxstreet.com/news/korean-won-bank-of-korea-hikes-story-strong-ing-202611262112"},
+   {"n": "바클레이스", "v": 1230, "d": "2026-12쯤", "read": 0, "u": "https://www.tokenpost.kr/news/economy/450697"}
+  ],
+  "nz": [
+   {"n": "뉴질랜드 중앙은행", "v": 3.5, "d": "2026-12-09", "read": 0, "u": "https://www.interest.co.nz/economy/141465/economists-forecast-further-ocr-hikes-starting-february-or-march-2027-after-reserve"},
+   {"n": "ANZ", "v": 3.5, "d": "2026-12-18", "read": 1, "u": "https://www.anz.co.nz/content/dam/anzconz/documents/economics-and-market-research/2026/ANZ-Data-Wrap-20261218.pdf"},
+   {"n": "BNZ", "v": 3.75, "d": "2026-12-10", "read": 0, "u": "https://www.interest.co.nz/economy/141465/economists-forecast-further-ocr-hikes-starting-february-or-march-2027-after-reserve"},
+   {"n": "웨스트팩", "v": 4.0, "d": "2026-12-10", "read": 0, "u": "https://www.interest.co.nz/economy/141465/economists-forecast-further-ocr-hikes-starting-february-or-march-2027-after-reserve"}
+  ],
+  "mid": {"on": "2027년 6월 말", "nu": ["ANZ", 0.57], "uk": ["바클레이스", 1240]},
+  "miss": {"n": "ANZ", "on": "2026-11-06", "for": "2026년 12월 말", "v": 0.58, "act": 0.534, "u": "https://www.anz.co.nz/content/dam/anzconz/documents/economics-and-market-research/2026/ANZ-Data-Wrap-20261106.pdf"}
+ }
+}
