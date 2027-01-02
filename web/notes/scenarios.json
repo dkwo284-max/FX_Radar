@@ -8,6 +8,7 @@
   {"k": "s2", "n": "뚜렷한 하락", "s": "원화 강세와 NZ달러 약세가 함께", "nu": [0.5, 0.515], "uk": [1230, 1260], "why": "한은이 3.75~4.00%까지 올리고 뉴질랜드는 3.00%에 묶이는 경우예요. 뉴질랜드 중앙은행이 낸 전망(3.50%)보다 꽤 낮은 가정이에요."},
   {"k": "s3", "n": "극단", "s": "뉴질랜드 침체까지 겹침", "nu": [0.48, 0.5], "uk": [1200, 1220], "why": "한은이 4.00%를 넘기고 뉴질랜드는 침체로 금리를 내리는 경우예요."}
  ],
+ "rbnz": {"v": 268, "m": "2026년 10월", "d": "2026-12-15", "u": "https://www.interest.co.nz/currencies/141538/why-westpac-nz%E2%80%99s-chief-economist-thinks-it-would-be-unwise-reserve-bank-intervene"},
  "banks": {
   "nu": [
    {"n": "ANZ", "v": 0.6, "d": "2026-12-18", "read": 1, "u": "https://www.anz.co.nz/content/dam/anzconz/documents/economics-and-market-research/2026/ANZ-Data-Wrap-20261218.pdf"},

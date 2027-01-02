@@ -6,7 +6,10 @@
   both   같은 1년에 NZD/USD 와 USD/KRW 가 둘 다 그만큼 움직인 비율과 그 해들
   last   환율이 마지막으로 near 에 있던 날
   corr   NZD/USD 와 USD/KRW 의 1년 변화가 함께 움직인 정도(음수 = NZ달러와 원화가 같이 세지고 약해짐), y1 = 지금의 1년 변화
-  gap    두 나라 3개월 금리 차(뉴질랜드−한국)가 1년에 1%p 넘게 줄었을 때 환율이 내린 비율, 그리고 금리 차 변화와 환율 변화의 관계(겹치지 않는 1년 단위)
+  why    하락의 이유로 꼽히는 넷(한국 수출 급증, 두 나라 수출 증가율 차이, 한국 외환보유액 증가, 금리 차 축소)이 컸던 달에
+         그해(same)와 그다음 해(next)에 환율이 내린 비율. 기준(cut)은 상위 20%(금리 차는 −1%p), base 는 모든 달의 비율.
+         all 은 셋이 함께일 때(한국 수출 10% 넘게 증가, 증가율 차이 상위 20%, 보유액 증가). avg 는 환율의 평균 변화(%)
+         next 가 base 와 비슷하면 이미 벌어진 일의 설명일 뿐 앞날을 알려 주지는 못했다는 뜻이다
   like   1년 최저 5% 안이면서 반년 새 10% 넘게 내렸던 첫날과 그 뒤 1년
 원화가 자유롭게 움직인 것은 1997-12-16 부터이고, 외환위기 회복기를 빼려고 1999년부터 센다. 자료를 못 받으면 옛 파일을 그대로 둔다.
 """
@@ -97,17 +100,55 @@ def months(d: list[str], v: list[float]) -> dict[str, float]:
     return {k: sum(x) / len(x) for k, x in s.items()}
 
 
-def rate_gap(fx: dict[str, float], nz: dict[str, float], kr: dict[str, float]) -> dict:
-    """금리 차(뉴질랜드−한국)의 1년 변화와 환율의 1년 변화. 관계(r)는 겹치지 않는 1년 단위로 본다"""
-    g = {k[:7]: nz[k] - kr[k] for k in nz if k in kr and k[:7] in fx}
-    ks = sorted(g)
-    pair = [(g[b] - g[a], 100 * (fx[b] / fx[a] - 1)) for a, b in zip(ks, ks[12:])]
-    cut = [y for x, y in pair if x <= -1]
-    s = pair[::-12]
-    mx, my = sum(x for x, _ in s) / len(s), sum(y for _, y in s) / len(s)
-    sx, sy = math.sqrt(sum((x - mx) ** 2 for x, _ in s)), math.sqrt(sum((y - my) ** 2 for _, y in s))
-    return {"n": len(cut), "down": round(100 * sum(y < 0 for y in cut) / len(cut)), "avg": round(sum(cut) / len(cut), 1),
-            "r": round(sum((x - mx) * (y - my) for x, y in s) / (sx * sy), 2), "years": len(s), "to": ks[-1]}
+def add(m: str, n: int) -> str:
+    i = int(m[:4]) * 12 + int(m[5:7]) - 1 + n
+    return f"{i // 12}-{i % 12 + 1:02d}"
+
+
+def grow(s: dict[str, float], diff: bool = False) -> dict[str, float]:
+    """1년 전과 견준 변화(%), diff 면 차이(%p)"""
+    return {k: v - s[add(k, -12)] if diff else 100 * (v / s[add(k, -12)] - 1) for k, v in s.items() if add(k, -12) in s}
+
+
+def avg3(s: dict[str, float]) -> dict[str, float]:
+    return {k: (s[k] + s[add(k, -1)] + s[add(k, -2)]) / 3 for k in s if add(k, -1) in s and add(k, -2) in s}
+
+
+def less(a: dict[str, float], b: dict[str, float]) -> dict[str, float]:
+    return {k: a[k] - b[k] for k in a if k in b}
+
+
+def falls(z: dict[str, float], ks: list[str]) -> int | None:
+    return round(100 * sum(z[k] < 0 for k in ks) / len(ks)) if ks else None
+
+
+def factor(key: str, c: dict[str, float], z: dict[str, float], cut: float | None = None) -> dict:
+    """요인 c 가 컸던 달(cut 이 없으면 상위 20%, 있으면 그 아래)에 환율이 그해·그다음 해 내린 비율"""
+    ks = sorted(k for k in c if k in z)
+    up = cut is None
+    if up:
+        cut = sorted(c[k] for k in ks)[int(len(ks) * 0.8)]
+    hit = [k for k in ks if (c[k] >= cut if up else c[k] <= cut)]
+    nx = {k: z[add(k, 12)] for k in hit if add(k, 12) in z}
+    m = max(c)
+    return {"k": key, "m": m, "now": round(c[m], 1), "cut": round(cut, 1), "on": bool(c[m] >= cut if up else c[m] <= cut),
+            "n": len(hit), "same": falls(z, hit), "next": falls(nx, list(nx))}
+
+
+def why(z: dict[str, float], s: dict[str, dict[str, float]]) -> dict:
+    """z = NZD/KRW 월평균의 1년 변화(%), s = 월 자료(kx·nx 수출, kr 외환보유액, ki·ni 3개월 금리)"""
+    kx, nx = grow(avg3(s["kx"])), grow(avg3(s["nx"]))
+    nxt = {k: z[add(k, 12)] for k in z if add(k, 12) in z}
+    a, b = max(kx), max(nx)
+    gap, res = less(kx, nx), grow(s["kr"])
+    g = factor("gap", gap, z)
+    al = [k for k in gap if k in res and k in z and kx[k] >= 10 and gap[k] >= g["cut"] and res[k] > 0]
+    af = [k for k in al if k in nxt]
+    mean = lambda d, ks: round(sum(d[k] for k in ks) / len(ks), 1) if ks else None  # noqa: E731
+    return {"base": {"same": falls(z, list(z)), "next": falls(nxt, list(nxt))},
+            "all": {"n": len(al), "same": falls(z, al), "next": falls(nxt, af), "avg": [mean(z, al), mean(nxt, af)]}, "kx": round(kx[a]), "nx": round(nx[b]),
+            "list": [factor("exp", kx, z), g, factor("res", res, z),
+                     factor("rate", grow(less(s["ni"], s["ki"]), True), z, -1.0)]}
 
 
 def corr(a: list[float], b: list[float]) -> float:
@@ -117,7 +158,7 @@ def corr(a: list[float], b: list[float]) -> float:
     return round(sum((p - mx) * (q - my) for p, q in zip(x, y)) / math.sqrt(sum((p - mx) ** 2 for p in x) * sum((q - my) ** 2 for q in y)), 2)
 
 
-def build(krw: dict[str, float], nzd: dict[str, float], nz: dict[str, float], kr: dict[str, float], fx: dict, notes: dict) -> dict:
+def build(krw: dict[str, float], nzd: dict[str, float], mon: dict[str, dict[str, float]], fx: dict, notes: dict) -> dict:
     """krw = 1달러의 원, nzd = 1 NZ달러의 달러. 미 연준 값이 며칠 늦어 끝은 앱의 ECB 값으로 잇는다"""
     s = fx.get("series") or {}
     end = min(max(krw), max(nzd))
@@ -141,17 +182,19 @@ def build(krw: dict[str, float], nzd: dict[str, float], nz: dict[str, float], kr
                     "last": None if inside else last_at(d, v, x, v[-1])})
     m = months(d, v)
     return {"asof": now, "from": d[0], "list": out, "corr": corr(nu, uk),
-            "y1": {"nu": round(100 * (nu[-1] / nu[-1 - YEAR] - 1), 1), "uk": round(100 * (uk[-1] / uk[-1 - YEAR] - 1), 1)}, "gap": rate_gap(m, nz, kr), "like": like(d, v),
+            "y1": {"nu": round(100 * (nu[-1] / nu[-1 - YEAR] - 1), 1), "uk": round(100 * (uk[-1] / uk[-1 - YEAR] - 1), 1)}, "why": why(grow(m), mon), "like": like(d, v),
             "line": {"ym0": min(m), "v": [round(m[k]) for k in sorted(m)]}}
 
 
 def main() -> int:
     try:
-        s = {k: parse_csv(get(FRED.format(i)).decode()) for k, i in
-             {"KRW": "DEXKOUS", "NZD": "DEXUSNZ", "nz": "IR3TIB01NZM156N", "kr": "IR3TIB01KRM156N"}.items()}
+        ids = {"KRW": "DEXKOUS", "NZD": "DEXUSNZ", "ni": "IR3TIB01NZM156N", "ki": "IR3TIB01KRM156N",
+               "kx": "XTEXVA01KRM667S", "nx": "XTEXVA01NZM667S", "kr": "TRESEGKRM052N"}
+        s = {k: parse_csv(get(FRED.format(i)).decode()) for k, i in ids.items()}
         if any(len(x) < 300 for x in s.values()):
             raise ValueError("받은 자료가 너무 짧다")
-        out = build(s["KRW"], s["NZD"], s["nz"], s["kr"], json.loads(FX.read_text("utf-8")), json.loads(NOTES.read_text("utf-8")))
+        mon = {k: {d[:7]: v for d, v in s[k].items()} for k in ids if k not in ("KRW", "NZD")}
+        out = build(s["KRW"], s["NZD"], mon, json.loads(FX.read_text("utf-8")), json.loads(NOTES.read_text("utf-8")))
     except Exception as e:  # noqa: BLE001 — 하루 못 받아도 옛 값(날짜 표시)으로 버틴다
         print(f"::warning::scenario.json 을 갱신하지 못함: {type(e).__name__}: {e}")
         return 0

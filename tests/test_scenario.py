@@ -43,15 +43,26 @@ def test_like_takes_the_first_day_of_each_fall():
     assert len(r) == 1 and abs(r[0]["v"] - 900) < 1.5 and r[0]["min"] == round(100 * (800 / r[0]["v"] - 1), 1) and r[0]["y1"] == r[0]["min"]
 
 
-def test_rate_gap_direction():
-    ks = [f"{1999 + m // 12}-{m % 12 + 1:02d}" for m in range(60)]
-    nz = {f"{k}-01": 8 - i * 0.1 for i, k in enumerate(ks)}
-    kr = {f"{k}-01": 3.0 for k in ks}
-    g = S.rate_gap({k: 1000 - 5 * i + (i % 7) for i, k in enumerate(ks)}, nz, kr)
-    assert g["down"] == 100 and g["n"] == 48 and g["avg"] < 0
+def test_factor_counts_this_year_and_next():
+    ks = [S.add("2000-01", i) for i in range(60)]
+    c = {k: (30.0 if 12 <= i < 24 else 1.0) for i, k in enumerate(ks)}      # 1년만 컸다
+    z = {k: (-5.0 if 12 <= i < 24 else 5.0) for i, k in enumerate(ks)}      # 그해만 내렸다
+    r = S.factor("exp", c, z)
+    assert r["cut"] == 30 and r["n"] == 12 and r["same"] == 100 and r["next"] == 0 and r["on"] is False and r["now"] == 1
+    r = S.factor("rate", {k: -v for k, v in c.items()}, z, -20.0)
+    assert r["n"] == 12 and r["same"] == 100 and r["on"] is False
+
+
+def test_months_growth_and_average():
+    assert S.add("2026-11", 3) == "2027-02" and S.add("2026-01", -1) == "2025-12"
+    s = {S.add("2020-01", i): 100.0 + i for i in range(14)}
+    assert round(S.grow(s)["2021-01"], 1) == 12.0 and S.grow(s, True)["2021-02"] == 12 and S.avg3(s)["2020-03"] == 101
 
 
 def test_saved_file_matches_notes():
     out, notes = json.loads(S.OUT.read_text("utf-8")), json.loads(S.NOTES.read_text("utf-8"))
     assert [x["k"] for x in out["list"]] == [x["k"] for x in notes["list"]]
     assert len(out["line"]["v"]) > 300 and out["from"].startswith("1999") and out["corr"] < 0
+    w = out["why"]
+    assert [x["k"] for x in w["list"]] == ["exp", "gap", "res", "rate"] and all(0 <= x["same"] <= 100 and 0 <= x["next"] <= 100 for x in w["list"])
+    assert w["all"]["n"] > 12 and w["base"]["next"] > 0
