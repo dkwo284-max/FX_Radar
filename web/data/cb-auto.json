@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-02T00:20+00:00",
+ "updated_at": "2027-01-02T01:09+00:00",
  "banks": {
   "nz": {
    "rate": 3.0,
@@ -38,6 +38,7 @@
   }
  },
  "errors": {
-  "BIS": "HTTP Error 503: Service Unavailable"
+  "BIS": "HTTP Error 503: Service Unavailable",
+  "ECOS": "<urlopen error timed out>"
  }
 }
